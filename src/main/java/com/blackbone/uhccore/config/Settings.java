@@ -29,9 +29,79 @@ public final class Settings {
     public String string(String key) { return yaml.getString(key, ""); }
     public int integer(String key) { return yaml.getInt(key); }
     public boolean bool(String key) { return yaml.getBoolean(key); }
-    public double decimal(String key) { return yaml.getDouble(key); }
+    public double decimal(String key) {
+        return switch (key) {
+            case "escenarios.probabilidad-manzana-vanilla-plus" -> yaml.getDouble(key, 0.08);
+            case "escenarios.probabilidad-pedernal-vanilla-plus" -> yaml.getDouble(key, 0.15);
+            default -> yaml.getDouble(key);
+        };
+    }
+    public int noCleanSeconds() { return yaml.getInt("escenarios.no-clean-segundos", 30); }
     public long seed() { return yaml.getLong("mundo.semilla"); }
     public Topology topology() { return Topology.valueOf(string("topologia").toUpperCase(java.util.Locale.ROOT)); }
+    public String preset() { return yaml.getString("escenarios.preajuste", "PERSONALIZADO"); }
+
+    public boolean scenarioEnabled(String id) {
+        requireKnownScenario(id);
+        return switch (id) {
+            case "timebomb" -> bool("mecanicas.timebomb");
+            case "golden-heads" -> bool("mecanicas.golden-heads");
+            default -> yaml.getBoolean("escenarios.activos." + id, false);
+        };
+    }
+
+    public void setScenarioEnabled(String id, boolean enabled) {
+        requireKnownScenario(id);
+        if (enabled && java.util.Set.of("double-ores", "triple-ores", "double-or-nothing").contains(id)) {
+            for (String alternative : java.util.List.of("double-ores", "triple-ores", "double-or-nothing")) {
+                if (!alternative.equals(id)) yaml.set("escenarios.activos." + alternative, false);
+            }
+        }
+        switch (id) {
+            case "timebomb" -> yaml.set("mecanicas.timebomb", enabled);
+            case "golden-heads" -> yaml.set("mecanicas.golden-heads", enabled);
+            default -> yaml.set("escenarios.activos." + id, enabled);
+        }
+        yaml.set("escenarios.preajuste", "PERSONALIZADO");
+        save();
+    }
+
+    public void applyScenarioPreset(String preset, java.util.Set<String> enabled) {
+        if (preset == null || !java.util.Set.of("PERSONALIZADO", "UHC_RUN", "MEETUP", "CAOS", "VANILLA_PLUS").contains(preset)) {
+            throw new IllegalArgumentException("Unknown scenario preset: " + preset);
+        }
+        if (enabled == null || !ScenarioIds.ALL.containsAll(enabled)) {
+            throw new IllegalArgumentException("Preset contains an unknown scenario ID");
+        }
+        if (java.util.stream.Stream.of("double-ores", "triple-ores", "double-or-nothing")
+            .filter(enabled::contains).count() > 1) {
+            throw new IllegalArgumentException("Ore drop modes are mutually exclusive");
+        }
+        for (String id : ScenarioIds.ALL) {
+            switch (id) {
+                case "timebomb" -> yaml.set("mecanicas.timebomb", enabled.contains(id));
+                case "golden-heads" -> yaml.set("mecanicas.golden-heads", enabled.contains(id));
+                default -> yaml.set("escenarios.activos." + id, enabled.contains(id));
+            }
+        }
+        yaml.set("escenarios.preajuste", preset);
+        save();
+    }
+
+    private static void requireKnownScenario(String id) {
+        if (id == null || !ScenarioIds.ALL.contains(id)) throw new IllegalArgumentException("Unknown scenario ID: " + id);
+    }
+
+    /** Stable list shared by settings migration, presets and the in-game scenario browser. */
+    public static final class ScenarioIds {
+        private ScenarioIds() { }
+        public static final java.util.List<String> ALL = java.util.List.of(
+            "cutclean", "hastey-boys", "timber", "double-ores", "triple-ores", "double-or-nothing",
+            "barebones", "diamondless", "goldless", "blood-diamonds", "timebomb", "no-clean",
+            "golden-heads", "fireless", "cold-weapons", "no-fall", "bowless", "horseless",
+            "maceless", "spearless", "switcheroo", "bleeding-sweets", "flower-power",
+            "infinite-enchanter", "vanilla-plus");
+    }
 
     public BorderSchedule borderSchedule() {
         List<BorderPhase> phases = new ArrayList<>();
@@ -83,11 +153,19 @@ public final class Settings {
         if (integer("mecanicas.random-killer-recompensa-elo") < 0) {
             throw new IllegalArgumentException("Random killer Elo reward cannot be negative");
         }
-        if (decimal("mecanicas.golden-heads-probabilidad") < 0 || decimal("mecanicas.golden-heads-probabilidad") > 1) {
+        double goldenHeadChance = decimal("mecanicas.golden-heads-probabilidad");
+        if (!Double.isFinite(goldenHeadChance) || goldenHeadChance < 0 || goldenHeadChance > 1) {
             throw new IllegalArgumentException("Golden head chance must be in [0,1]");
         }
         if (integer("mecanicas.timebomb-segundos") < 1 || integer("mecanicas.random-killer-periodo-segundos") < 1) {
             throw new IllegalArgumentException("Mechanic timers must be positive");
+        }
+        double appleChance = decimal("escenarios.probabilidad-manzana-vanilla-plus");
+        double flintChance = decimal("escenarios.probabilidad-pedernal-vanilla-plus");
+        if (noCleanSeconds() < 1 || noCleanSeconds() > 120
+            || !Double.isFinite(appleChance) || appleChance < 0 || appleChance > 1
+            || !Double.isFinite(flintChance) || flintChance < 0 || flintChance > 1) {
+            throw new IllegalArgumentException("Scenario duration and drop probabilities are out of range");
         }
         topology();
         borderSchedule();

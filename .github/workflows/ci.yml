@@ -35,17 +35,17 @@ jobs:
       - name: Verify shaded JAR and both resource packs
         run: |
           set -o pipefail
-          python3 scripts/verify_artifacts.py build/libs/uhccore-1.0.0.jar 2>&1 | tee -a build-result.log
+          python3 scripts/verify_artifacts.py build/libs/uhccore-1.2.0.jar 2>&1 | tee -a build-result.log
       - name: Boot and smoke-test official Paper 26.3
         timeout-minutes: 8
         run: |
           set -o pipefail
-          python3 scripts/smoke_paper.py build/libs/uhccore-1.0.0.jar 2>&1 | tee -a build-result.log
+          python3 scripts/smoke_paper.py build/libs/uhccore-1.2.0.jar 2>&1 | tee -a build-result.log
       - uses: actions/upload-artifact@v7
         if: success()
         with:
           name: uhccore-shaded-plugin
-          path: build/libs/uhccore-1.0.0.jar
+          path: build/libs/uhccore-1.2.0.jar
           if-no-files-found: error
           retention-days: 7
       - name: Annotate failed build diagnostics

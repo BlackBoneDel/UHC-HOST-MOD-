@@ -130,6 +130,7 @@ public final class UhcGameManager implements Listener {
     private CompletableFuture<Void> pendingScatter;
     private CombatLoggerManager combat;
     private SpectatorManager spectators;
+    private com.blackbone.uhccore.mechanic.ScenarioManager scenarios;
     private BorderSchedule border;
     private boolean scatterReady;
     private int borderPhase = -1;
@@ -148,6 +149,7 @@ public final class UhcGameManager implements Listener {
 
     public void setCombat(CombatLoggerManager combat) { this.combat = combat; }
     public void setSpectators(SpectatorManager spectators) { this.spectators = java.util.Objects.requireNonNull(spectators); }
+    public void setScenarios(com.blackbone.uhccore.mechanic.ScenarioManager scenarios) { this.scenarios = scenarios; }
     public MatchClock.State state() { return clock.state(); }
     public boolean running() { return clock.state() == MatchClock.State.RUNNING; }
     public boolean resultConfirmed() { return resultConfirmed; }
@@ -190,6 +192,7 @@ public final class UhcGameManager implements Listener {
                 player.closeInventory();
                 pregamePlayers.put(player.getUniqueId(), new PregamePlayer(player));
                 player.getInventory().clear();
+                if (scenarios != null) scenarios.giveStartKit(player);
                 // The Ender chest is persistent across deaths and matches; leaving it intact
                 // would allow equipment from an earlier UHC to enter a fresh ranked match.
                 player.getEnderChest().clear();
@@ -269,19 +272,18 @@ public final class UhcGameManager implements Listener {
             pendingScatter = null;
             pregamePlayers.clear();
             startedWall = System.currentTimeMillis();
+            // Gameplay has started now; player-facing feedback must not wait on a DB transaction.
+            for (Player player : Bukkit.getOnlinePlayers()) locales.send(player, "match.started",
+                "count", String.valueOf(alive.size()));
             UUID startedId = matchId;
             int participants = alive.size();
+            discord.announce("UHC started: " + participants + " players. World: " + worlds.ensureWorld().getName());
             statsWrites.add(stats.participation(Bukkit.getOnlinePlayers().stream()
                 .filter(p -> alive.contains(p.getUniqueId())).map(p -> (Player) p).toList())
                 .whenComplete((ignored, error) -> {
                     if (error != null) {
                         plugin.getLogger().log(Level.SEVERE, "Match " + startedId + " participation NOT CONFIRMED", error);
-                    } else if (plugin.isEnabled()) Bukkit.getScheduler().runTask(plugin, () -> {
-                        if (!startedId.equals(matchId)) return;
-                        discord.announce("UHC started: " + participants + " players. World: " + worlds.ensureWorld().getName());
-                        for (Player player : Bukkit.getOnlinePlayers()) locales.send(player, "match.started",
-                            "count", String.valueOf(participants));
-                    });
+                    }
                 }));
         }
         if (!running()) return;
@@ -322,9 +324,11 @@ public final class UhcGameManager implements Listener {
         UUID killer = victim.getKiller() != null ? victim.getKiller().getUniqueId() : combat.killerFor(victim.getUniqueId());
         if (killer != null && !alive.contains(killer)) killer = null;
         List<ItemStack> loot = event.getDrops().stream().map(ItemStack::clone).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+        if (scenarios != null) loot.addAll(scenarios.extraDeathLoot(victim));
         event.getDrops().clear();
         victim.getEnderChest().clear();
         if (settings.bool("mecanicas.golden-heads")
+            && (scenarios == null || !scenarios.enabled("barebones"))
             && ThreadLocalRandom.current().nextDouble() < settings.decimal("mecanicas.golden-heads-probabilidad")) {
             loot.add(heads.create(victim));
         }
@@ -364,6 +368,7 @@ public final class UhcGameManager implements Listener {
 
     private void eliminate(UUID id, String name, UUID killer, Set<UUID> assists) {
         if (!alive.remove(id)) return;
+        if (scenarios != null) scenarios.onKill(killer);
         eliminated.add(id); eliminationOrder.add(id);
         int bounty = hunter.bounty(id, killer);
         UUID eliminatedMatchId = matchId;

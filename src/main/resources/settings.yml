@@ -39,3 +39,32 @@ resource-pack:
   url-externa-legacy: ''
 discord:
   webhook-url: ''
+escenarios:
+  preajuste: PERSONALIZADO
+  activos:
+    cutclean: false
+    hastey-boys: false
+    timber: false
+    double-ores: false
+    triple-ores: false
+    double-or-nothing: false
+    barebones: false
+    diamondless: false
+    goldless: false
+    blood-diamonds: false
+    no-clean: false
+    fireless: false
+    cold-weapons: false
+    no-fall: false
+    bowless: false
+    horseless: false
+    maceless: false
+    spearless: false
+    switcheroo: false
+    bleeding-sweets: false
+    flower-power: false
+    infinite-enchanter: false
+    vanilla-plus: false
+  no-clean-segundos: 30
+  probabilidad-manzana-vanilla-plus: 0.08
+  probabilidad-pedernal-vanilla-plus: 0.15

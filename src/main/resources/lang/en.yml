@@ -138,6 +138,10 @@ mechanic:
   head-nearby: '<gold>✦ Golden Head nearby</gold>'
   random-killer: '<red>☠ Designated hunter: <player></red>'
   timebomb-warning: '<red>☄ TimeBomb in <seconds>s!</red>'
+scenario:
+  no-clean-protected: '<green>NoClean protection active for <seconds>s; attacking another player cancels it.</green>'
+  no-clean-hit: '<red>You cannot attack during NoClean protection; attacking would cancel it.</red>'
+  preset-applied: '<green>UHC preset applied: <preset>.</green>'
 match:
   profile-unavailable: '<red>Your profile could not be loaded. Contact staff and try again.</red>'
   profiles-loading: '<yellow>Participant profiles are still loading. Try again in a few seconds.</yellow>'
@@ -147,6 +151,7 @@ match:
   pregame: '<yellow>Pre-game: <seconds> seconds. Scattering players.</yellow>'
   scatter-failed: '<red>Scatter cancelled: safe locations could not be found.</red>'
   started: '<green>UHC has begun! Participants: <count>.</green>'
+  start-accepted: '<yellow>Countdown started. UHC begins after pregame and scatter finish.</yellow>'
   border-phase: '<red>Border shrinking to radius <radius> over <seconds>s.</red>'
   eliminated: '<red><player> eliminated. Alive: <alive>.</red>'
   finished: '<gold>Match over. Winner: <winner> | Top: <ranking></gold>'

@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "com.blackbone.uhccore"
-version = System.getenv("UHC_VERSION") ?: "1.0.0"
+version = System.getenv("UHC_VERSION") ?: "1.2.0"
 
 description = "Single-match competitive UHC core for Paper 26.3"
 
@@ -104,9 +104,9 @@ tasks.build { dependsOn(tasks.shadowJar) }
 pitest {
     pitestVersion.set("1.21.0")
     junit5PluginVersion.set("1.2.2")
-    // Pure business rules only: listeners, GUIs, and network adapters are integration surfaces.
-    targetClasses.set(setOf("com.blackbone.uhccore.domain.*"))
-    targetTests.set(setOf("com.blackbone.uhccore.domain.*"))
+    // Keep Bukkit event/UI adapters out of PIT, but mutation-test pure settings rules too.
+    targetClasses.set(setOf("com.blackbone.uhccore.domain.*", "com.blackbone.uhccore.config.Settings"))
+    targetTests.set(setOf("com.blackbone.uhccore.domain.*", "com.blackbone.uhccore.config.*"))
     mutationThreshold.set(60)
     threads.set(4)
     outputFormats.set(setOf("XML", "HTML"))

@@ -40,8 +40,8 @@ public final class UhcCommand implements BasicCommand {
         try {
             switch (action) {
                 case "help" -> lang.send(sender, "command.help");
-                case "info" -> { Player p = player(sender); if (p != null) plugin.infoPanel().open(p, 0); }
-                case "config" -> { if (permission(sender, "uhccore.admin")) { Player p = player(sender); if (p != null) plugin.adminPanel().open(p, 0, 0); } }
+                case "info" -> { Player p = player(sender); if (p != null) plugin.dialogMenus().openInfo(p); }
+                case "config" -> { if (permission(sender, "uhccore.admin")) { Player p = player(sender); if (p != null) plugin.dialogMenus().openAdmin(p); } }
                 case "staff" -> { if (permission(sender, "uhccore.staff")) { Player p = player(sender); if (p != null) plugin.staffPanel().hub(p, 0); } }
                 case "reports" -> { if (permission(sender, "uhccore.staff")) { Player p = player(sender); if (p != null) plugin.staffPanel().reportQueue(p); } }
                 case "lang" -> language(sender, args);
@@ -52,6 +52,7 @@ public final class UhcCommand implements BasicCommand {
                             || plugin.generation().progress().state() == com.blackbone.uhccore.world.PregenerationManager.State.PAUSED)) {
                         lang.send(sender, "match.generating");
                     } else if (!plugin.game().begin()) lang.send(sender, "match.already-active");
+                    else lang.send(sender, "match.start-accepted");
                 } }
                 case "reset" -> { if (permission(sender, "uhccore.admin")) {
                     plugin.game().reset(); lang.send(sender, "match.reset");

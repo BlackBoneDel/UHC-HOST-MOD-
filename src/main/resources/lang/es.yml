@@ -138,6 +138,10 @@ mechanic:
   head-nearby: '<gold>✦ Hay una Golden Head cerca</gold>'
   random-killer: '<red>☠ Cazador designado: <player></red>'
   timebomb-warning: '<red>☄ ¡TimeBomb en <seconds>s!</red>'
+scenario:
+  no-clean-protected: '<green>Protección NoClean activa durante <seconds>s; atacar a otro jugador la cancela.</green>'
+  no-clean-hit: '<red>No puedes atacar durante la protección NoClean. Atacar cancelaría tu protección.</red>'
+  preset-applied: '<green>Preajuste UHC aplicado: <preset>.</green>'
 match:
   profile-unavailable: '<red>No se pudo cargar tu perfil. Contacta al staff e inténtalo de nuevo.</red>'
   profiles-loading: '<yellow>Se están cargando los perfiles de los participantes. Vuelve a intentarlo en unos segundos.</yellow>'
@@ -147,6 +151,7 @@ match:
   pregame: '<yellow>Pre-game: <seconds> segundos. Scatter en curso.</yellow>'
   scatter-failed: '<red>Scatter cancelado: no se encontraron posiciones seguras.</red>'
   started: '<green>¡Comienza el UHC! Participantes: <count>.</green>'
+  start-accepted: '<yellow>Cuenta atrás iniciada. El UHC comenzará cuando termine el pre-game y el scatter.</yellow>'
   border-phase: '<red>El borde se contrae hasta radio <radius> durante <seconds>s.</red>'
   eliminated: '<red><player> eliminado. Vivos: <alive>.</red>'
   finished: '<gold>Partida terminada. Ganador: <winner> | Top: <ranking></gold>'

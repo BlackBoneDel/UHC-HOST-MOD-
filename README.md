@@ -8,8 +8,8 @@ Core GPL-3.0 para **una sola partida/mundo activo**, compilado contra Paper **26
 ./gradlew test
 ./gradlew pitest
 ./gradlew build
-python3 scripts/verify_artifacts.py build/libs/uhccore-1.0.0.jar
-# JAR de despliegue: build/libs/uhccore-1.0.0.jar
+python3 scripts/verify_artifacts.py build/libs/uhccore-1.2.0.jar
+# JAR de despliegue: build/libs/uhccore-1.2.0.jar
 ```
 
 La CI ejecuta las tres fases, comprueba el JAR sombreado, las librerías reubicadas, los binarios JNI de SQLite y ambos packs ZIP, y arranca un Paper 26.3 estable oficial para verificar habilitación, comando, host HTTP, creación de mundo y checkpoint SQLite de pre-generación; publica el JAR como artefacto de la ejecución. Colócalo en `plugins/` de Paper 26.3 (build estable ≥200). Inicia y detén el servidor para generar `plugins/UhcCore/{settings.yml,database.yml,ranks.yml,lang/}`. `database.yml` usa SQLite por defecto, sin configuración. Para MySQL, edita `database.yml` antes de reiniciar; si falla el primer contacto, se registra un `WARNING` y se conserva el servicio con SQLite. **Nunca restaures una copia MySQL suponiendo que el SQLite de emergencia contiene sus datos.**
@@ -20,8 +20,8 @@ El servidor HTTP para packs enlaza `0.0.0.0:8088` por defecto. Abre el puerto y 
 
 | Comando | Descripción |
 |---|---|
-| `/uhc info` | Panel público: reglas, borde, estadísticas (3 páginas) |
-| `/uhc config` | Panel admin: General, Mecánicas, Red, Mundo |
+| `/uhc info` | Panel público: estado, reglas, escenarios activos y configuración de la partida |
+| `/uhc config` | Panel Dialog admin: escenarios, preajustes, reglas base, mundo y pre-generación |
 | `/uhc staff` | Cabezas reales de jugadores y herramientas de moderación |
 | `/uhc start` / `/uhc reset` | Iniciar una partida / habilitar otra **tras finalizar** |
 | `/uhc pregenerate start\|pause\|resume\|cancel` | Generación async persistente con ETA |
@@ -33,6 +33,8 @@ El servidor HTTP para packs enlaza `0.0.0.0:8088` por defecto. Abre el puerto y 
 | `/uhc rank <jugador> <rango>` | Rango fallback si no hay LuckPerms |
 | `/uhc seed <entero>` | Semilla al crear un mundo nuevo (no cambia un mundo ya cargado) |
 | `/uhc lobby` | Mensaje `Connect` por BungeeCord en topología `PROXY` |
+
+En `/uhc config`, los escenarios se pueden activar individualmente o mediante preajustes UHC Run, Meetup, Caos y Vanilla+. Los controles muestran descripciones ES/EN y guardan los cambios en `settings.yml`; los ajustes de mundo solo afectan una partida inactiva. `/uhc info` refleja los escenarios activos y la configuración actual.
 
 En staff: clic izquierdo sobre cabeza = TP (un participante vivo no puede staff-teleportarse); derecho = acciones; Shift = freeze; medio = inspección. Inventario y ender chest se copian en vistas inmutables, nunca se abren para editar. Expulsión requiere dos clics en ≤10s. Los jugadores congelados solo pueden usar `/msg` para escribir comandos a staff; su chat normal no se publica: llega exclusivamente al staff y al emisor con prefijo `[Frozen]`. Su salida avisa de inmediato a staff con hora UTC exacta.
 

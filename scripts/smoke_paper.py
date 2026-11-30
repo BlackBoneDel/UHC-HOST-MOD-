@@ -163,5 +163,5 @@ def main(artifact: Path) -> None:
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: smoke_paper.py path/to/uhccore-1.0.0.jar")
+        raise SystemExit("Usage: smoke_paper.py path/to/uhccore-1.2.0.jar")
     main(Path(sys.argv[1]).resolve())
