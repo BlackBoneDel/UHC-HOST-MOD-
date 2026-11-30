@@ -112,7 +112,7 @@ def main(artifact: Path) -> None:
     shutil.copy2(artifact, server / "plugins" / artifact.name)
     (server / "eula.txt").write_text("eula=true\n")
     (server / "server.properties").write_text(
-        "online-mode=false\nserver-ip=\nserver-port=25565\n"
+        "online-mode=false\nwhite-list=false\nserver-ip=\nserver-port=25565\n"
         "level-name=smoke_world\nlevel-type=minecraft:flat\n"
         "allow-nether=false\nview-distance=2\nsimulation-distance=2\n"
         "max-players=2\nspawn-protection=0\nenable-rcon=false\n"
