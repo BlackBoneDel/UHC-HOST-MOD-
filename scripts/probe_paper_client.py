@@ -99,7 +99,7 @@ async def run(host: str, port: int) -> None:
         print(f"CLIENT_PACK_OK bytes={size} sha1={digest} url={url}", flush=True)
         await bot.send_command("/uhc info")
         await asyncio.wait_for(dialog_seen, timeout=20)
-        print("CLIENT_DIALOG_PACKET_OK command=/uhc\ info packet=play:0x8f", flush=True)
+        print("CLIENT_DIALOG_PACKET_OK packet=play:0x8f", flush=True)
     finally:
         await bot.close()
 
