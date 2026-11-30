@@ -1,12 +1,13 @@
 # Validación de liga antes del despliegue
 
-La CI arranca Paper 26.3 en Java 25 y verifica el plugin, el comando, los packs HTTP y un checkpoint SQLite de pre-generación. **No conecta clientes reales, no reanuda una generación tras reiniciar Paper y no disputa una partida completa.** Este protocolo de pruebas usa un servidor de staging y no sustituye una auditoría de PvP de la liga.
+La CI arranca Paper 26.3 en Java 25 y verifica el plugin, comandos, packs HTTP y un checkpoint SQLite de pre-generación. También conecta un cliente headless ProtoBot nativo 26.3 en modo offline: descarga el ZIP, compara SHA-1, envía los estados de aceptación/carga del pack y comprueba que `/uhc info` recibe `show_dialog` (`play:0x8f`). **Eso no renderiza el pack ni la GUI, no prueba los clics de diálogos, no reanuda una generación tras reiniciar Paper y no disputa una partida completa.** Este protocolo automatizado no sustituye una auditoría de PvP de la liga.
 
 ## Evidencia pendiente (2026-11-18 UTC)
 
 | Prueba exigida | Situación verificable | Evidencia que debe anexar el operador antes de liga |
 |---|---|---|
-| Partida completa con ≥2 clientes reales 26.3 | **NO EJECUTADA** en este entorno (sin dos cuentas ni clientes gráficos) | Vídeo/log con UUID anonimizados y hora, pasos 1–7 y resultado/ranking confirmados en DB. |
+| Partida completa con ≥2 clientes humanos 26.3 | **NO EJECUTADA** (la prueba automatizada usa un único cliente headless, no dos cuentas ni clientes gráficos) | Vídeo/log con UUID anonimizados y hora, pasos 1–7 y resultado/ranking confirmados en DB. |
+| Cliente protocolario headless nativo 26.3 | **VERIFICADA** en CI `46518844902` sobre Paper 26.3: login/entrada offline, descarga del pack obligatorio y SHA-1 esperado, respuestas `ACCEPTED`/`DOWNLOADED`/`SUCCESSFULLY_LOADED`, `/uhc info` y recepción de `show_dialog` Play `0x8f`. No demuestra aplicación gráfica del ZIP ni renderizado/clic de Dialogs. | Para operación de liga, aún hacen falta clientes oficiales con GUI; comprobar visualmente el pack, los textos y los botones. |
 | 1.17 + 26.3 con ViaVersion/ViaBackwards y pack obligatorio | **NO EJECUTADA** con clientes reales ni plugins externos aquí | Logs de protocolo observado, SHA-1/HTTP 200 del pack nativo y legacy, rechazo de pack y de clientes fuera del rango. |
 | Reanudar pregeneración tras reiniciar Paper | **NO EJECUTADA** en Paper; la prueba MockBukkit de reapertura de DB/gestor no simula un reinicio del servidor | Log antes/después con `generation.next_index`, `generated`, `state`, avance posterior al `resume` sin saltos ni duplicación perjudicial. |
 | Carga de ≥100 conexiones simultáneas | **NO EJECUTADA**; la CI y el sandbox no son hardware de liga ni generan clientes | TPS/MSPT de Paper, percentiles de latencia HUD/tablist y HTTP del pack, concurrencia y tiempo de descarga en hardware equivalente. |
@@ -16,7 +17,7 @@ Ninguna prueba unitaria o arranque de CI debe registrarse como evidencia sustitu
 
 ## Preparación reproducible
 
-1. En un **host real de staging**, descargar el JAR `uhccore-1.2.0-rc.1.jar` de la prerelease v1.2.0-rc.1, una vez publicada tras superar CI, anotar su SHA-256 (`sha256sum uhccore-1.2.0-rc.1.jar`) y colocarlo como único UhcCore en `plugins/` de Paper **26.3** estable en Java **25**, con `online-mode=true` para la partida humana. No usar ProtocolLib ni un JAR de fuentes; no confundir esta prerelease con autorización de liga.
+1. En un **host real de staging**, descargar el artifact `uhccore-shaded-plugin` del run CI [46518844902](https://github.com/BlackBoneDel/UHC-HOST-MOD-/actions/runs/46518844902), construido desde `a7b990c`; anotar su SHA-256 (`sha256sum uhccore-1.2.0.jar`) y colocarlo como único UhcCore en `plugins/` de Paper **26.3** estable en Java **25**, con `online-mode=true` para la partida humana. La prerelease `v1.2.0-rc.1` es anterior al test de protocolo y no contiene esa evidencia de CI; no usar ProtocolLib ni un JAR de fuentes, ni confundir ninguna prerelease con autorización de liga.
 2. Antes del primer arranque, configurar un DNS/IP accesible por los clientes en `resource-pack.host-publico` (tras generar `plugins/UhcCore/settings.yml`) y abrir el puerto TCP `resource-pack.puerto` (8088 por defecto). No usar una IP privada detrás de NAT sin reenvío. Reiniciar Paper para aplicar el cambio.
 3. Usar **dos clientes oficiales 26.3** con cuentas distintas y un operador en consola para los comandos administrativos. Si entra una cuenta de staff adicional, quitarle `uhccore.play` para que no sea participante accidental. Para un ensayo rápido en un mundo **nuevo**, configurar `mundo.radio: 256` antes de crear el mundo; mantener una distancia de scatter válida para ese radio.
 4. Guardar copia de `plugins/UhcCore/` y del mundo UHC antes de ejecutar pruebas destructivas. No reutilizar ese mundo para una partida oficial posterior.
