@@ -233,7 +233,7 @@ public final class DialogMenus {
         for (Component line : body) dialogBody.add(DialogBody.plainMessage(line));
         Dialog dialog = Dialog.create(builder -> builder.empty()
             .base(DialogBase.builder(Component.text(title)).body(dialogBody).build())
-            .type(buttons.isEmpty() ? DialogType.notice() : DialogType.multiAction(buttons).build());
+            .type(buttons.isEmpty() ? DialogType.notice() : DialogType.multiAction(buttons).build()));
         player.showDialog(dialog);
     }
 
