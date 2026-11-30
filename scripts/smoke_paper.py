@@ -3,6 +3,7 @@
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
@@ -131,6 +132,11 @@ def main(artifact: Path) -> None:
             if "Using internal ranks.yml permissions" not in output:
                 raise RuntimeError("UhcCore did not initialize its permissions/database")
             check_pack(artifact)
+            if os.environ.get("UHCCORE_CLIENT_PROBE") == "1":
+                subprocess.run(
+                    [sys.executable, "scripts/probe_paper_client.py", "127.0.0.1", "25565"],
+                    check=True, timeout=120,
+                )
             send_command(process, "uhc info")
             wait_for_log(process, log_path, "Este comando requiere un jugador", 30)
             wait_for_log(process, log_path, "Generation checkpoint ready: no previous job", 30)
