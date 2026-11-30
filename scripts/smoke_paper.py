@@ -98,11 +98,28 @@ def check_checkpoint(server: Path) -> None:
     with sqlite3.connect(database_path) as db:
         checkpoint = db.execute("SELECT world_name, state, radius, next_index, generated "
                                 "FROM generation WHERE id=1").fetchone()
-    if checkpoint is None or checkpoint[0] != "uhc_world" or checkpoint[1] != "CANCELLED" or checkpoint[2] != 75:
+    if checkpoint is None or checkpoint[0] != "uhc_world" or checkpoint[1] != "CANCELLED" or checkpoint[2] != 77:
         raise RuntimeError(f"World pregeneration checkpoint was not persisted: {checkpoint}")
-    if checkpoint[3] < 0 or checkpoint[4] < 0 or checkpoint[4] > checkpoint[3]:
-        raise RuntimeError(f"Invalid persisted generation progress: {checkpoint}")
+    if checkpoint[3] <= 0 or checkpoint[4] <= 0 or checkpoint[4] > checkpoint[3]:
+        raise RuntimeError(f"Generation did not produce and checkpoint any chunks: {checkpoint}")
     print(f"World generated and SQLite checkpoint persisted: {checkpoint}", flush=True)
+
+
+def wait_for_generation_progress(server: Path, timeout: int = 60) -> tuple[int, int]:
+    database_path = server / "plugins/UhcCore/data/uhc.db"
+    deadline = time.monotonic() + timeout
+    last = None
+    while time.monotonic() < deadline:
+        try:
+            with sqlite3.connect(database_path, timeout=2) as db:
+                last = db.execute("SELECT next_index, generated FROM generation WHERE id=1").fetchone()
+            if last is not None and last[1] > 0:
+                print(f"Pregeneration made durable chunk progress: {last}", flush=True)
+                return last
+        except sqlite3.OperationalError:
+            pass  # SQLite may briefly be committing a checkpoint.
+        time.sleep(0.5)
+    raise RuntimeError(f"Pregeneration did not persist any generated chunks within {timeout}s: {last}")
 
 
 def main(artifact: Path) -> None:
@@ -142,6 +159,7 @@ def main(artifact: Path) -> None:
             wait_for_log(process, log_path, "Generation checkpoint ready: no previous job", 30)
             send_command(process, "uhc pregenerate start")
             wait_for_log(process, log_path, "Generación: start.", 90)
+            wait_for_generation_progress(server)
             send_command(process, "uhc pregenerate pause")
             wait_for_log(process, log_path, "Generación: pause.", 30)
             send_command(process, "uhc pregenerate cancel")

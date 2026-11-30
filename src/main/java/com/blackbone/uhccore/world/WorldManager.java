@@ -32,14 +32,19 @@ public final class WorldManager {
         world.setGameRule(GameRules.PVP, true);
         world.setGameRule(GameRules.IMMEDIATE_RESPAWN, true);
         world.setGameRule(GameRules.KEEP_INVENTORY, false);
+        configureBorder(world);
         return world;
     }
 
     public World world() { return world; }
+    public int radiusBlocks() { return settings.integer("mundo.radio"); }
+
+    private void configureBorder(World target) {
+        target.getWorldBorder().setCenter(0, 0);
+        target.getWorldBorder().setSize(settings.integer("mundo.radio") * 2.0);
+    }
 
     public void resetBorder() {
-        World current = ensureWorld();
-        current.getWorldBorder().setCenter(0, 0);
-        current.getWorldBorder().setSize(settings.integer("mundo.radio") * 2.0);
+        configureBorder(ensureWorld());
     }
 }

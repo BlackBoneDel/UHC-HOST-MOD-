@@ -20,11 +20,18 @@ class WorldManagerTest {
             var settings = new Settings(folder.resolve("settings.yml").toFile(), Logger.getLogger("test"));
             var world = server.addSimpleWorld(settings.string("mundo.nombre"));
             world.setGameRule(GameRules.NATURAL_HEALTH_REGENERATION, true);
-            assertSame(world, new WorldManager(settings).ensureWorld());
+            var manager = new WorldManager(settings);
+            assertSame(world, manager.ensureWorld());
             assertEquals(Boolean.FALSE, world.getGameRuleValue(GameRules.NATURAL_HEALTH_REGENERATION));
             assertEquals(Boolean.TRUE, world.getGameRuleValue(GameRules.PVP));
             assertEquals(Boolean.TRUE, world.getGameRuleValue(GameRules.IMMEDIATE_RESPAWN));
             assertEquals(Boolean.FALSE, world.getGameRuleValue(GameRules.KEEP_INVENTORY));
+            assertEquals(2400.0, world.getWorldBorder().getSize());
+            assertEquals(0.0, world.getWorldBorder().getCenter().getX());
+            assertEquals(0.0, world.getWorldBorder().getCenter().getZ());
+            world.getWorldBorder().setSize(100.0);
+            manager.resetBorder();
+            assertEquals(2400.0, world.getWorldBorder().getSize());
         } finally {
             MockBukkit.unmock();
         }

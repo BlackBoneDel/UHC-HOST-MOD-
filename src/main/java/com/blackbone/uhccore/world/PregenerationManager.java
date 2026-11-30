@@ -20,6 +20,7 @@ public final class PregenerationManager {
     }
 
     private static final int PARALLEL = 4;
+    private static final int MAX_CHUNK_RADIUS = 1252; // ceil(20000 / 16) + two boundary chunks
     // A slow/frozen chunk request must not let the skipped outer-circle cells
     // fill an unbounded HashSet while the contiguous checkpoint is blocked.
     static final int MAX_PENDING_INDICES = 2048;
@@ -55,7 +56,7 @@ public final class PregenerationManager {
         double recentRate;
         State state;
         Job(String name, int radius, int checkpoint, int generated, State state, long startedAt) {
-            if (name == null || name.isBlank() || radius < 8 || radius > 1250 || state == null) {
+            if (name == null || name.isBlank() || radius < 8 || radius > MAX_CHUNK_RADIUS || state == null) {
                 throw new IllegalArgumentException("Invalid saved generation world or radius");
             }
             worldName = name; this.radius = radius; side = radius * 2 + 1;
@@ -102,6 +103,10 @@ public final class PregenerationManager {
                     plugin.getLogger().warning("Saved pregeneration world differs from configured world; job paused");
                     loaded.state = State.PAUSED;
                 }
+                if (loaded.radius != chunkRadiusForBlocks(worlds.radiusBlocks())) {
+                    plugin.getLogger().warning("Saved pregeneration radius differs from mundo.radio; cancel and restart it to use the configured border");
+                    loaded.state = State.PAUSED;
+                }
                 job = loaded;
                 plugin.getLogger().info("Restored world generation: " + loaded.state + " (" + loaded.generated + "/" + loaded.total + ")");
             } else {
@@ -111,6 +116,16 @@ public final class PregenerationManager {
         }));
     }
 
+    public static int chunkRadiusForBlocks(int radiusBlocks) {
+        if (radiusBlocks < 128 || radiusBlocks > 20000) {
+            throw new IllegalArgumentException("Generation radius out of range");
+        }
+        // The checkpoint circle is indexed by chunk origins, not block positions.
+        // Two chunks cover the worst-case negative-coordinate rounding at the border,
+        // so every chunk intersecting the configured WorldBorder is pregenerated.
+        return (radiusBlocks + 15) / 16 + 2;
+    }
+
     public CompletableFuture<Void> start(int radiusBlocks) {
         if (!restored) throw new IllegalStateException("Waiting for generation checkpoint restoration");
         if (job != null && (job.state == State.RUNNING || job.state == State.PAUSED
@@ -118,9 +133,12 @@ public final class PregenerationManager {
             || job.confirmedState != job.state)) {
             throw new IllegalStateException("Generation or its checkpoint is not confirmed; resume or cancel it");
         }
-        if (radiusBlocks < 128 || radiusBlocks > 20000) throw new IllegalArgumentException("Generation radius out of range");
+        int chunkRadius = chunkRadiusForBlocks(radiusBlocks);
         World world = worlds.ensureWorld();
-        job = new Job(world.getName(), (radiusBlocks + 15) / 16, 0, 0, State.RUNNING, System.currentTimeMillis());
+        if (radiusBlocks != worlds.radiusBlocks()) {
+            throw new IllegalArgumentException("Pregeneration radius must match mundo.radio in settings.yml");
+        }
+        job = new Job(world.getName(), chunkRadius, 0, 0, State.RUNNING, System.currentTimeMillis());
         job.confirmedState = null; // No chunks may start before the initial checkpoint is durable.
         job.resumePending = true;
         return persist(job);
@@ -135,6 +153,9 @@ public final class PregenerationManager {
     public CompletableFuture<Void> resume() {
         if (job == null || job.state != State.PAUSED) throw new IllegalStateException("Generation not paused");
         if (!worlds.ensureWorld().getName().equals(job.worldName)) throw new IllegalStateException("Wrong world");
+        if (job.radius != chunkRadiusForBlocks(worlds.radiusBlocks())) {
+            throw new IllegalStateException("Configured world radius changed; cancel this job and start pregeneration again");
+        }
         if (job.inflight != 0 || job.pendingWrites != 0) {
             throw new IllegalStateException("Wait for pending chunk and checkpoint requests before resuming");
         }

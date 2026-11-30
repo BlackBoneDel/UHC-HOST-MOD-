@@ -2,6 +2,7 @@ package com.blackbone.uhccore.game;
 
 import com.blackbone.uhccore.config.Settings;
 import com.blackbone.uhccore.db.Database;
+import com.blackbone.uhccore.domain.BorderClamp;
 import com.blackbone.uhccore.domain.BorderPhase;
 import com.blackbone.uhccore.domain.BorderSchedule;
 import com.blackbone.uhccore.domain.MatchClock;
@@ -134,6 +135,7 @@ public final class UhcGameManager implements Listener {
     private BorderSchedule border;
     private boolean scatterReady;
     private int borderPhase = -1;
+    private long borderTransition;
     private long lastSecond = -1;
     private long startedWall;
     private UUID matchId;
@@ -178,6 +180,7 @@ public final class UhcGameManager implements Listener {
             throw new ProfilesLoadingException();
         }
         border = settings.borderSchedule();
+        borderTransition++; // invalidate delayed clamps left over from a prior match
         World world = worlds.ensureWorld();
         worlds.resetBorder();
         matchId = UUID.randomUUID();
@@ -296,7 +299,7 @@ public final class UhcGameManager implements Listener {
             borderPhase = i;
             World world = worlds.ensureWorld();
             if (world.getWorldBorder().getSize() / 2.0 > phase.targetRadius()) {
-                world.getWorldBorder().changeSize(phase.targetRadius() * 2.0, phase.durationSeconds() * 20L);
+                shrinkBorder(world, phase.targetRadius(), phase.durationSeconds());
                 for (Player player : Bukkit.getOnlinePlayers()) locales.send(player, "match.border-phase",
                     "radius", String.valueOf(phase.targetRadius()), "seconds", String.valueOf(phase.durationSeconds()));
             }
@@ -308,7 +311,36 @@ public final class UhcGameManager implements Listener {
         if (!running() || radius < 5 || seconds < 1 || radius >= worlds.ensureWorld().getWorldBorder().getSize() / 2) {
             throw new IllegalArgumentException("Border must shrink during a running match");
         }
-        worlds.ensureWorld().getWorldBorder().changeSize(radius * 2.0, seconds * 20L);
+        shrinkBorder(worlds.ensureWorld(), radius, seconds);
+    }
+
+    private void shrinkBorder(World world, int radius, int durationSeconds) {
+        long transition = ++borderTransition;
+        // Paper's changeSize(double, long) overload takes ticks. Convert the
+        // seconds from settings exactly once, and clamp only after the animation.
+        long durationTicks = Math.multiplyExact((long) durationSeconds, 20L);
+        world.getWorldBorder().changeSize(radius * 2.0, durationTicks);
+        long delayTicks = Math.addExact(durationTicks, 1L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!running() || transition != borderTransition || !world.equals(worlds.world())) return;
+            var border = world.getWorldBorder();
+            var center = border.getCenter();
+            double targetRadius = radius;
+            for (Player player : world.getPlayers()) {
+                Location current = player.getLocation();
+                BorderClamp.Point point = BorderClamp.nearestInside(current.getX(), current.getZ(),
+                    center.getX(), center.getZ(), targetRadius);
+                if (Double.compare(point.x(), current.getX()) == 0
+                    && Double.compare(point.z(), current.getZ()) == 0) continue;
+                Location destination = current.clone();
+                destination.setX(point.x());
+                destination.setZ(point.z());
+                if (!player.teleport(destination)) {
+                    plugin.getLogger().warning("Could not move " + player.getName()
+                        + " inside the completed world-border shrink");
+                }
+            }
+        }, delayTicks);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
