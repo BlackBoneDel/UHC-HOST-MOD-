@@ -1,0 +1,26 @@
+name: UHC Core
+version: ${version}
+main: com.blackbone.uhccore.UhcCorePlugin
+api-version: '26.3'
+description: UHC competitivo para Paper 26.3; una partida activa por servidor
+author: Denvdrite
+load: POSTWORLD
+softdepend:
+  - ViaVersion
+  - ViaBackwards
+  - LuckPerms
+permissions:
+  uhccore.play:
+    default: true
+  uhccore.staff:
+    default: op
+  uhccore.staff.notify:
+    default: op
+  uhccore.admin:
+    default: op
+  uhccore.rank.admin:
+    default: op
+  uhccore.rank.staff:
+    default: op
+  uhccore.proxy:
+    default: op

@@ -63,7 +63,7 @@ tasks.processResources {
     from("licenses") { into("META-INF/licenses") }
     from("NOTICE") { into("META-INF") }
     from("LICENSE") { into("META-INF") }
-    filesMatching("paper-plugin.yml") { expand("version" to project.version) }
+    filesMatching(listOf("paper-plugin.yml", "plugin.yml")) { expand("version" to project.version) }
 }
 
 tasks.withType<JavaCompile>().configureEach {
