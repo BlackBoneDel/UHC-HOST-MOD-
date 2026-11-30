@@ -58,6 +58,20 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import xml.etree.ElementTree as ET
+          failures = []
+          for report in Path('build/test-results/test').glob('TEST-*.xml'):
+              root = ET.parse(report).getroot()
+              for case in root.iter('testcase'):
+                  failure = case.find('failure')
+                  if failure is None:
+                      failure = case.find('error')
+                  if failure is not None:
+                      details = (failure.get('message') or failure.tag) + ': ' + (failure.text or '')
+                      failures.append(f"{case.get('classname')}.{case.get('name')}: {details}")
+          if failures:
+              concise = '\n'.join(failures)[-3000:]
+              print('::error title=JUnit failure summary::' + concise.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
           path = Path('build-result.log')
           lines = path.read_text(errors='replace').splitlines() if path.exists() else ['No Gradle log was produced']
           message = '\n'.join(lines[-110:])[-14000:]
