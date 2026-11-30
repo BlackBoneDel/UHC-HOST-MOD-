@@ -14,7 +14,7 @@ El resultado es un JAR instalable en Paper 26.3 que ofrece a jugadores un UHC co
 - Java **25**.
 - Puerto TCP **8088** accesible para descargas del pack (o el puerto configurado).
 
-El descriptor declara `UHC-Core` (nombre técnico de Paper; el producto se presenta como **UHC Core**), autor **Denvdrite** y `api-version: '26.3'`. Paper no admite espacios en el identificador del plugin. PacketEvents va sombreado dentro del JAR; no se instala como plugin aparte. ViaVersion, ViaBackwards y LuckPerms son integraciones opcionales. No uses `23.3`: el código y el pack están dirigidos a Paper/Minecraft **26.3**.
+El descriptor declara `UhcCore` como nombre técnico y usa **UHC Core** como prefijo visible del plugin y nombre del producto; autor **Denvdrite** y `api-version: '26.3'`. Paper no admite espacios en el identificador del plugin. PacketEvents va sombreado dentro del JAR; no se instala como plugin aparte. ViaVersion, ViaBackwards y LuckPerms son integraciones opcionales. No uses `23.3`: el código y el pack están dirigidos a Paper/Minecraft **26.3**.
 
 1. Copia el JAR en `plugins/` y arranca Paper.
 2. Detén el servidor una vez para que se creen `plugins/UhcCore/settings.yml`, `database.yml`, `ranks.yml` y los archivos de idioma.

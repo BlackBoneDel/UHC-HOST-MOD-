@@ -63,7 +63,8 @@ def main(path: Path) -> None:
             require(item in names, f"missing bundled resource: {item}")
         for descriptor in ("paper-plugin.yml", "plugin.yml"):
             metadata = jar.read(descriptor).decode("utf-8")
-            require("name: UHC-Core" in metadata and "main: com.blackbone.uhccore.UhcCorePlugin" in metadata,
+            require("name: UhcCore" in metadata and "prefix: UHC Core" in metadata and
+                    "main: com.blackbone.uhccore.UhcCorePlugin" in metadata,
                     f"{descriptor} must identify UHC Core, not a shaded dependency")
             require("author: Denvdrite" in metadata and "api-version: '26.3'" in metadata,
                     f"{descriptor} has incorrect author or Paper API version")

@@ -127,7 +127,7 @@ def main(artifact: Path) -> None:
             output = wait_for_log(process, log_path, "Done (", 240)
             if "Cannot initialize UhcCore" in output or "Error occurred while enabling UhcCore" in output:
                 raise RuntimeError("UhcCore failed to initialize on Paper")
-            if "[UhcCore] Enabling UhcCore" not in output:
+            if "[UHC Core] Enabling UhcCore" not in output:
                 raise RuntimeError("Paper started, but UhcCore was not enabled")
             if "Using internal ranks.yml permissions" not in output:
                 raise RuntimeError("UhcCore did not initialize its permissions/database")
