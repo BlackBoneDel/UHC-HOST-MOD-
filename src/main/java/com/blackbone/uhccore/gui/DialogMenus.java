@@ -208,7 +208,7 @@ public final class DialogMenus {
         lines.add(text(player, "El modo UHC desactiva la regeneración natural de salud.",
             "UHC mode disables natural health regeneration."));
         showComponents(player, text(player, "UHC · Información actual", "UHC · Current configuration"),
-            lines.stream().map(Component::text).toList(), List.of());
+            lines.stream().map(line -> (Component) Component.text(line)).toList(), List.of());
     }
 
     private ActionButton button(Player player, String action, String label, String tooltip) {
@@ -225,7 +225,7 @@ public final class DialogMenus {
     }
 
     private void show(Player player, String title, List<String> body, List<ActionButton> buttons) {
-        showComponents(player, title, body.stream().map(Component::text).toList(), buttons);
+        showComponents(player, title, body.stream().map(line -> (Component) Component.text(line)).toList(), buttons);
     }
 
     private void showComponents(Player player, String title, List<Component> body, List<ActionButton> buttons) {
@@ -233,7 +233,7 @@ public final class DialogMenus {
         for (Component line : body) dialogBody.add(DialogBody.plainMessage(line));
         Dialog dialog = Dialog.create(builder -> builder.empty()
             .base(DialogBase.builder(Component.text(title)).body(dialogBody).build())
-            .type(buttons.isEmpty() ? DialogType.notice() : DialogType.multiAction(buttons)));
+            .type(buttons.isEmpty() ? DialogType.notice() : DialogType.multiAction(buttons).build());
         player.showDialog(dialog);
     }
 

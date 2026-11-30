@@ -120,7 +120,7 @@ public final class UhcCorePlugin extends JavaPlugin implements Listener {
             hud = new UhcHud(settings, locales, game, worlds, generation, hunter,
                 new TablistPackets(locales, ranks));
 
-            for (Listener listener : List.of(this, freeze, mutes, heads, game, combat, spectators, scenarios, dialogMenus,
+            for (Listener listener : List.of(this, freeze, mutes, heads, game, combat, spectators, scenarios,
                     new MatchProtection(game, worlds), adminPanel, infoPanel, staffPanel, new MenuProtection())) {
                 Bukkit.getPluginManager().registerEvents(listener, this);
             }
