@@ -45,7 +45,8 @@ public final class DialogMenus {
 
     public void openInfo(Player player) { showInfo(player); }
 
-    public void openAdmin(Player player) {
+    /** Opens native Dialogs when available and invokes the inventory fallback otherwise. */
+    public void openAdmin(Player player, Runnable classicFallback) {
         if (!player.hasPermission("uhccore.admin")) {
             locales.send(player, "error.permission");
             return;
@@ -53,26 +54,15 @@ public final class DialogMenus {
         try {
             showMain(player);
         } catch (DialogUnavailableException exception) {
-            plugin.getLogger().log(java.util.logging.Level.FINE,
-                "Dialog API unavailable while opening administration for " + player.getName(), exception.getCause());
-            showAdminFallback(player);
+            plugin.getLogger().log(java.util.logging.Level.WARNING,
+                "Dialog API unavailable while opening administration for " + player.getName()
+                    + "; opening the classic configuration inventory", exception.getCause());
+            classicFallback.run();
+            locales.send(player, "dialog.classic-fallback");
+            player.sendMessage(Component.text(text(player,
+                "Escenarios: /uhc dialog scenario:cutclean (cambia el ID por otro escenario).",
+                "Scenarios: /uhc dialog scenario:cutclean (replace the ID with another scenario).")));
         }
-    }
-
-    private void showAdminFallback(Player player) {
-        locales.send(player, "dialog.unavailable");
-        player.sendMessage(Component.text(text(player,
-            "Panel alternativo: acciones de administración por comando (se guardan en settings.yml):",
-            "Fallback panel: administrative commands (changes are saved in settings.yml):")));
-        player.sendMessage(Component.text("/uhc info — " + text(player, "consultar estado", "inspect status")));
-        player.sendMessage(Component.text("/uhc dialog scenario:cutclean — "
-            + text(player, "activar o desactivar CutClean", "toggle CutClean")));
-        player.sendMessage(Component.text("/uhc dialog core:random-killer — "
-            + text(player, "alternar Random Killer", "toggle Random Killer")));
-        player.sendMessage(Component.text("/uhc border set <radio> — "
-            + text(player, "configurar el borde inicial", "set the initial world border")));
-        player.sendMessage(Component.text("/uhc pregenerate start|pause|resume|cancel — "
-            + text(player, "controlar pre-generación", "control pregeneration")));
     }
 
     private boolean english(Player player) { return locales.language(player).equals("en"); }

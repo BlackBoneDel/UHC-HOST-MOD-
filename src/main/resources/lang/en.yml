@@ -176,5 +176,6 @@ hud:
 dialog:
   action-confirmed: '<green>Action received and applied. Check the updated status here and in settings.yml.</green>'
   unavailable: '<yellow>This client could not open the Dialog. Run an action with /uhc dialog ACTION; use /uhc info to inspect status.</yellow>'
+  classic-fallback: '<yellow>Dialog unavailable; the classic configuration panel was opened.</yellow>'
 proxy:
   standalone: '<gray>Standalone server; no proxy lobby.</gray>'

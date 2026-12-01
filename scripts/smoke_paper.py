@@ -168,6 +168,7 @@ def main(artifact: Path) -> None:
                     [sys.executable, "scripts/probe_paper_client.py", "127.0.0.1", "25565"],
                     check=True, timeout=120,
                 )
+                wait_for_log(process, log_path, "Admin configuration opened for UhcProbe", 10)
                 settings_path = server / "plugins/UhcCore/settings.yml"
                 wait_for_file_contains(settings_path, "    cutclean: true")
                 print("CLIENT_CONFIG_PERSISTENCE_OK settings.yml cutclean=true", flush=True)

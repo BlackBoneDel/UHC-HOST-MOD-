@@ -2,9 +2,9 @@
 
 ## Comprobaciones automatizadas
 
-La CI ejecuta pruebas JUnit/MockBukkit, PIT, build y validación del JAR/packs; arranca Paper 26.3 y verifica el registro del plugin/comando, SQLite, el host HTTP del pack y los comandos de pre-generación. El cliente headless de protocolo 26.3 inicia sesión en modo offline, descarga y valida el SHA-1 del pack, luego ejecuta `/uhc config` con permiso de operador, confirma que llega un Dialog, activa `cutclean` por `/uhc dialog scenario:cutclean` y comprueba que `settings.yml` persiste el cambio. También solicita `/uhc info` y confirma su Dialog.
+La CI ejecuta pruebas JUnit/MockBukkit, PIT, build y validación del JAR/packs; arranca Paper 26.3 y verifica el registro del plugin/comando, SQLite, el host HTTP del pack y los comandos de pre-generación. El cliente headless de protocolo 26.3 inicia sesión en modo offline, descarga y valida el SHA-1 del pack, ejecuta `/uhc config` con permiso de operador, activa `cutclean` por `/uhc dialog scenario:cutclean` y comprueba que `settings.yml` persiste el cambio. También solicita `/uhc info` y confirma su Dialog.
 
-La ruta de fallback para un Dialog API no disponible se cubre en MockBukkit: `/uhc config` debe contestar con comandos alternativos y no lanzar una excepción. Esto es evidencia de integración protocolaria y persistencia en CI, no de renderizado gráfico ni de una partida competitiva. MockBukkit comprueba lógica acotada —incluidos escenarios y persistencia— pero no reemplaza recorridos completos dentro de Paper.
+La ruta de fallback para un Dialog API no disponible se cubre en MockBukkit: `/uhc config` debe invocar el inventario clásico y no lanzar una excepción. En Paper, la prueba de humo verifica que el comando llegó a su handler con permisos y que el cambio de escenario se persistió. Esto es evidencia de integración protocolaria y persistencia en CI, no de renderizado gráfico ni de una partida competitiva. MockBukkit comprueba lógica acotada —incluidos escenarios y persistencia— pero no reemplaza recorridos completos dentro de Paper.
 
 ## Aún requiere staging y/o clientes humanos
 

@@ -41,7 +41,15 @@ public final class UhcCommand implements BasicCommand {
             switch (action) {
                 case "help" -> lang.send(sender, "command.help");
                 case "info" -> { Player p = player(sender); if (p != null) plugin.dialogMenus().openInfo(p); }
-                case "config" -> { if (permission(sender, "uhccore.admin")) { Player p = player(sender); if (p != null) plugin.dialogMenus().openAdmin(p); } }
+                case "config" -> {
+                    if (permission(sender, "uhccore.admin")) {
+                        Player p = player(sender);
+                        if (p != null) {
+                            plugin.dialogMenus().openAdmin(p, () -> plugin.adminPanel().open(p, 0, 0));
+                            plugin.getLogger().info("Admin configuration opened for " + p.getName());
+                        }
+                    }
+                }
                 case "dialog" -> { if (permission(sender, "uhccore.admin") && args.length == 2) {
                     Player p = player(sender); if (p != null) plugin.dialogMenus().dispatch(p, args[1]);
                 } }

@@ -46,21 +46,29 @@ class DialogMenusTest {
 
     @AfterEach void tearDown() { MockBukkit.unmock(); }
 
-    @Test void configEntryPointFallsBackToUsableAdminCommandsIfDialogConstructionFails() {
+    @Test void configEntryPointInvokesClassicInventoryWhenDialogConstructionFails() {
         var admin = server.addPlayer("ConfigAdmin");
         admin.addAttachment(plugin, "uhccore.admin", true);
+        var fallbackInvoked = new java.util.concurrent.atomic.AtomicBoolean();
 
-        assertDoesNotThrow(() -> dialogs.openAdmin(admin));
+        assertDoesNotThrow(() -> dialogs.openAdmin(admin, () -> fallbackInvoked.set(true)));
 
-        StringBuilder messages = new StringBuilder();
-        for (int i = 0; i < 7; i++) {
-            Component message = admin.nextComponentMessage();
-            assertNotNull(message, "Config fallback should send all seven guidance messages");
-            messages.append(PlainTextComponentSerializer.plainText().serialize(message)).append('\n');
-        }
-        assertTrue(messages.toString().contains("/uhc info"), messages.toString());
-        assertTrue(messages.toString().contains("/uhc dialog scenario:cutclean"), messages.toString());
-        assertTrue(messages.toString().contains("/uhc border set"), messages.toString());
+        assertTrue(fallbackInvoked.get(), "The config command must open the working inventory GUI if Dialogs fail");
+        Component confirmation = admin.nextComponentMessage();
+        assertNotNull(confirmation);
+        assertTrue(PlainTextComponentSerializer.plainText().serialize(confirmation).contains("panel clásico"));
+    }
+
+    @Test void configFallbackNeverBypassesAdminPermission() {
+        var player = server.addPlayer("NonAdmin");
+        var fallbackInvoked = new java.util.concurrent.atomic.AtomicBoolean();
+
+        dialogs.openAdmin(player, () -> fallbackInvoked.set(true));
+
+        assertFalse(fallbackInvoked.get(), "Unauthorized players must not reach the inventory fallback");
+        Component message = player.nextComponentMessage();
+        assertNotNull(message);
+        assertTrue(PlainTextComponentSerializer.plainText().serialize(message).contains("permiso"));
     }
 
     @Test void commandDispatchFromDialogActuallyPersistsScenarioToggle() throws Exception {
