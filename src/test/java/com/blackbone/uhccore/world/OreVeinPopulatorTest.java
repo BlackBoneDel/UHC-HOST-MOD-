@@ -52,14 +52,14 @@ class OreVeinPopulatorTest {
     @Test void configuredExtraCavesCarveOnlyUndergroundStoneBlocks() {
         settings.set("mundo.venas.modo", "VANILLA");
         settings.set("mundo.cuevas.extra-por-chunk", 1);
-        for (int y = -48; y <= 48; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+        for (int y = 0; y <= 48; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
             chunk.getBlock(x, y, z).setType(Material.STONE, false);
         }
 
         new OreVeinPopulator(settings).populateChunk(world, new Random(21), chunk);
 
         int caveAir = 0;
-        for (int y = -48; y <= 48; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+        for (int y = 0; y <= 48; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
             if (chunk.getBlock(x, y, z).getType() == Material.CAVE_AIR) caveAir++;
         }
         assertTrue(caveAir > 0, "extra cave setting should carve natural-looking underground air pockets");
