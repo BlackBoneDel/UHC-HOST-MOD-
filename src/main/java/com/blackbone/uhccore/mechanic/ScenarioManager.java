@@ -37,6 +37,7 @@ import org.bukkit.event.entity.EntityMountEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.enchantment.EnchantItemEvent;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
@@ -213,10 +214,13 @@ public final class ScenarioManager implements Listener {
         List<Block> tree = collectTree(event.getBlock());
         if (tree.size() <= 1) return;
         UUID playerId = player.getUniqueId();
-        ItemStack tool = player.getInventory().getItemInMainHand();
+        if (!timberBreaking.add(playerId)) return;
+        ItemStack tool = player.getInventory().getItemInMainHand().clone();
         Bukkit.getScheduler().runTask(plugin, () -> {
-            if (!player.isOnline()) return;
-            timberBreaking.add(playerId);
+            if (!player.isOnline()) {
+                timberBreaking.remove(playerId);
+                return;
+            }
             try {
                 for (Block log : tree) {
                     if (!log.getType().isAir()) log.breakNaturally(tool);
@@ -359,18 +363,27 @@ public final class ScenarioManager implements Listener {
         if (unbreaking != null) item.addUnsafeEnchantment(unbreaking, 3);
     }
 
+    @EventHandler(priority = EventPriority.HIGH)
+    public void prepareCraft(PrepareItemCraftEvent event) {
+        if (!enabled("hastey-boys") || !(event.getView().getPlayer() instanceof Player player)
+            || !active(player)) return;
+        ItemStack result = event.getInventory().getResult();
+        if (result == null || !isTool(result.getType())) return;
+        ItemStack upgraded = result.clone();
+        applyHastey(upgraded);
+        event.getInventory().setResult(upgraded);
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void craft(CraftItemEvent event) {
         if (!(event.getWhoClicked() instanceof Player player) || !active(player)) return;
-        ItemStack result = event.getRecipe().getResult().clone();
-        if (enabled("hastey-boys")) {
-            applyHastey(result);
-            event.getInventory().setResult(result);
-        }
-        if (enabled("barebones") && (result.getType() == Material.ENCHANTING_TABLE || result.getType().name().contains("ANVIL")
-            || result.getType() == Material.GOLDEN_APPLE)) event.setCancelled(true);
-        if ((enabled("bowless") && (result.getType() == Material.BOW || result.getType() == Material.CROSSBOW))
-            || forbiddenWeapon(result.getType())) event.setCancelled(true);
+        ItemStack result = event.getCurrentItem();
+        if (result == null) return;
+        Material type = result.getType();
+        if (enabled("barebones") && (type == Material.ENCHANTING_TABLE || type.name().contains("ANVIL")
+            || type == Material.GOLDEN_APPLE)) event.setCancelled(true);
+        if ((enabled("bowless") && (type == Material.BOW || type == Material.CROSSBOW))
+            || forbiddenWeapon(type)) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -386,7 +399,8 @@ public final class ScenarioManager implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void projectileLaunch(ProjectileLaunchEvent event) {
         if (!enabled("bowless") || !(event.getEntity().getShooter() instanceof Player player) || !active(player)) return;
-        if (event.getEntity() instanceof org.bukkit.entity.Arrow && holdsBow(player)) event.setCancelled(true);
+        if ((event.getEntity() instanceof org.bukkit.entity.Arrow
+            || event.getEntity() instanceof org.bukkit.entity.Firework) && holdsBow(player)) event.setCancelled(true);
     }
 
     private boolean holdsBow(Player player) {
@@ -486,16 +500,23 @@ public final class ScenarioManager implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void pvp(EntityDamageByEntityEvent event) {
         if (game == null || !game.running() || !(event.getEntity() instanceof Player victim) || !arena(victim.getWorld())) return;
+        if (!enabled("no-clean")) return;
+        long now = System.nanoTime();
+        Long victimProtectedTo = protectedUntil.get(victim.getUniqueId());
+        if (victimProtectedTo != null) {
+            if (victimProtectedTo > now) {
+                event.setCancelled(true);
+                locales.send(victim, "scenario.no-clean-hit");
+                return;
+            }
+            protectedUntil.remove(victim.getUniqueId());
+        }
         Player attacker = projectileOwner(event.getDamager());
         if (attacker == null || !game.isAlive(attacker.getUniqueId())) return;
-        long now = System.nanoTime();
-        Long protectedTo = protectedUntil.get(attacker.getUniqueId());
-        if (enabled("no-clean") && protectedTo != null && protectedTo > now) {
-            event.setCancelled(true);
-            locales.send(attacker, "scenario.no-clean-hit");
-            return;
+        Long attackerProtectedTo = protectedUntil.remove(attacker.getUniqueId());
+        if (attackerProtectedTo != null && attackerProtectedTo > now) {
+            locales.send(attacker, "scenario.no-clean-protection-ended");
         }
-        if (protectedTo != null) protectedUntil.remove(attacker.getUniqueId());
     }
 
     private Player projectileOwner(Entity damager) {

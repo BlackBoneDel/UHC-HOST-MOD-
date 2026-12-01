@@ -40,13 +40,13 @@ El JAR sombreado se genera en `build/libs/`. La CI ejecuta las pruebas, PIT, val
 
 | Función | Para qué sirve | Resultado esperado para el servidor/jugador |
 |---|---|---|
-| Gestión de partida | Cuenta atrás, elegibilidad, inicio, cierre y reinicio entre partidas | Una partida activa con reglas bloqueadas durante su ejecución; `reset` no limpia ni genera de nuevo el mundo |
+| Gestión de partida | Elegibilidad, scatter seguro, cuenta atrás y cierre | El borde queda al menos a 64 bloques de cada posición por defecto; la cuenta atrás (10 s por defecto) comienza después del teletransporte |
 | Mundo y pre-generación | Crea el mundo UHC, aplica semilla/radio y genera chunks con checkpoint | Menos generación durante la partida; permite pausar, reanudar o cancelar la tarea. La recuperación tras reinicio de Paper requiere prueba real adicional |
 | Scatter y borde | Distribuye participantes y ejecuta fases de reducción del borde | Inicio separado; al acabar cada reducción, solo quien quedó fuera se desplaza al punto más cercano dentro del borde (arista/esquina), sin mover a quienes ya entraron |
 | Escenarios configurables | Activa reglas individuales o preajustes UHC Run, Meetup, Caos y Vanilla+ | Cambios persistidos en `settings.yml`; modos de drops incompatibles entre sí se excluyen |
 | Minería y recursos | CutClean, Hastey Boys, Timber, Double/Triple Ores, Double or Nothing, Blood Diamonds, Flower Power y Vanilla+ | Cambia drops, herramientas o interacción con recursos según los escenarios activos |
 | Restricciones de equipo | Barebones, Diamondless, Goldless, Fireless, Cold Weapons, NoFall, Bowless, Horseless, Maceless y SpearLess | Limita materiales, armas, monturas o tipos de daño de la partida |
-| Combate y botín | TimeBomb, NoClean, Golden Heads, Switcheroo y Bleeding Sweets | Añade temporizadores, protección tras eliminación, recompensas o cambios de posición/botín |
+| Combate y botín | TimeBomb, NoClean, Golden Heads, Switcheroo y Bleeding Sweets | Golden Head se fabrica con 8 lingotes de oro alrededor de una cabeza de jugador; al consumirla da regeneración y absorción |
 | Encantamiento | Infinite Enchanter | Entrega mesa, yunque, estanterías, lapislázuli y experiencia al iniciar |
 | Combat logger | Mantiene un proxy zombie temporal si alguien se desconecta tras combatir | Permite resolver el combate según la política `AUTO_DEATH` o `FORFEIT` configurada |
 | Espectadores y moderación | Freeze, mute, reportes, inspección de jugadores y herramientas staff | Separa tareas de supervisión de los permisos de participante; revisar la política de chat de congelados antes de liga |
@@ -91,7 +91,7 @@ Todos los comandos tienen el prefijo `/uhc` (también se registra `/uhccore`). L
 
 Permisos por defecto: `uhccore.play` para todos; `uhccore.staff`, `uhccore.admin` y `uhccore.proxy` para operadores. LuckPerms es opcional. Para comandos de detalle y preajustes, el panel `/uhc config` es la interfaz principal; las reglas solo se editan cuando la partida está inactiva.
 
-`/uhc pregenerate start` genera el mundo configurado en `mundo.nombre`, usando `mundo.semilla` si aún no existe, hasta cubrir el área del borde de `mundo.radio`; el radio de la tarea se registra y puede pausarse/reanudarse con checkpoint. Si cambias el mundo o el radio con una tarea pendiente, cancélala y comienza otra para evitar reanudar un área distinta. Las fases `borde.fases` y `/uhc border` usan duraciones en **segundos**; al terminar cada reducción, los jugadores que sigan fuera se mueven al punto válido más cercano del cuadrado (borde o esquina), conservando altura y orientación. Quienes estén dentro no se teletransportan.
+`/uhc pregenerate start` genera el mundo configurado en `mundo.nombre`, usando `mundo.semilla` si aún no existe, hasta cubrir el área del borde de `mundo.radio`; el radio de la tarea se registra y puede pausarse/reanudarse con checkpoint. Si cambias el mundo o el radio con una tarea pendiente, cancélala y comienza otra para evitar reanudar un área distinta. `pre-game-seconds` define la cuenta atrás (10 s por defecto), que empieza **después** de terminar el scatter; `mundo.margen-seguridad-borde` define el margen de teletransporte (64 bloques por defecto), y `mecanicas.saturacion-inicial-segundos` el tiempo que se mantiene comida y saturación al máximo (480 s por defecto). Las fases `borde.fases` y `/uhc border` usan duraciones en **segundos**; al terminar cada reducción, los jugadores que sigan fuera se mueven al punto válido más cercano del cuadrado (borde o esquina), conservando altura y orientación. Quienes estén dentro no se teletransportan.
 
 ## Límites operativos
 

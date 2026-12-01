@@ -28,7 +28,10 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Level;
+import java.time.Duration;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -137,6 +140,7 @@ public final class UhcGameManager implements Listener {
     private int borderPhase = -1;
     private long borderTransition;
     private long lastSecond = -1;
+    private int lastCountdownSecond = -1;
     private long startedWall;
     private UUID matchId;
 
@@ -187,8 +191,8 @@ public final class UhcGameManager implements Listener {
         resultConfirmed = false;
         statsWrites.clear();
         alive.clear(); eliminated.clear(); names.clear(); eliminationOrder.clear(); pregamePlayers.clear();
-        scatterReady = false; borderPhase = -1; lastSecond = -1;
-        clock.begin(settings.integer("pre-game-seconds"), now());
+        scatterReady = false; borderPhase = -1; lastSecond = -1; lastCountdownSecond = -1;
+        clock.beginWaiting(settings.integer("pre-game-seconds"), now());
         try {
             for (Player player : players) {
                 alive.add(player.getUniqueId()); names.put(player.getUniqueId(), player.getName());
@@ -208,7 +212,8 @@ public final class UhcGameManager implements Listener {
                 player.setFoodLevel(20); player.setSaturation(20); player.setLevel(0); player.setExp(0);
             }
             int separation = settings.bool("mecanicas.scatter-seguro") ? settings.integer("mundo.min-distancia-scatter") : 16;
-            pendingScatter = scatter.scatter(players, world, settings.integer("mundo.radio"), separation);
+            pendingScatter = scatter.scatter(players, world, settings.integer("mundo.radio"),
+                settings.scatterBorderInset(), separation);
             pendingScatter.whenComplete((ignored, error) -> {
                 if (!plugin.isEnabled() || clock.state() != MatchClock.State.PREGAME) return;
                 Bukkit.getScheduler().runTask(plugin, () -> {
@@ -219,12 +224,19 @@ public final class UhcGameManager implements Listener {
                         for (Player player : Bukkit.getOnlinePlayers()) locales.send(player, "match.scatter-failed");
                         return;
                     }
+                    if (!clock.startCountdown(now())) {
+                        abortPregame();
+                        return;
+                    }
+                    lastCountdownSecond = -1;
                     scatterReady = true;
+                    for (UUID id : alive) {
+                        Player participant = Bukkit.getPlayer(id);
+                        if (participant != null) locales.send(participant, "match.pregame",
+                            "seconds", String.valueOf(settings.integer("pre-game-seconds")));
+                    }
                 });
             });
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                locales.send(player, "match.pregame", "seconds", String.valueOf(settings.integer("pre-game-seconds")));
-            }
             return true;
         } catch (RuntimeException ex) {
             abortPregame(true);
@@ -289,10 +301,32 @@ public final class UhcGameManager implements Listener {
                     }
                 }));
         }
+        if (clock.state() == MatchClock.State.PREGAME && scatterReady && !clock.ready(now())) {
+            int remaining = clock.remaining(now());
+            if (remaining > 0 && remaining <= 10 && remaining != lastCountdownSecond) {
+                lastCountdownSecond = remaining;
+                for (UUID id : alive) {
+                    Player participant = Bukkit.getPlayer(id);
+                    if (participant != null) participant.showTitle(Title.title(
+                        Component.text(remaining, NamedTextColor.GOLD),
+                        locales.text(participant, "match.countdown-title"),
+                        Title.Times.times(Duration.ZERO, Duration.ofSeconds(1), Duration.ofMillis(100))));
+                }
+            }
+        }
         if (!running()) return;
         long seconds = elapsed();
         if (seconds == lastSecond) return;
         lastSecond = seconds;
+        if (seconds < settings.initialSaturationSeconds()) {
+            for (UUID id : alive) {
+                Player participant = Bukkit.getPlayer(id);
+                if (participant != null && participant.getWorld() == worlds.world()) {
+                    participant.setFoodLevel(20);
+                    participant.setSaturation(20.0f);
+                }
+            }
+        }
         for (int i = borderPhase + 1; i < border.phases().size(); i++) {
             BorderPhase phase = border.phases().get(i);
             if (seconds < phase.startSeconds()) break;

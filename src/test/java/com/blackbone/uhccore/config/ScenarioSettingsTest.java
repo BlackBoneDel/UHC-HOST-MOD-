@@ -57,6 +57,20 @@ class ScenarioSettingsTest {
         assertFalse(settings.scenarioEnabled("double-ores"));
     }
 
+    @Test void startupCountdownSaturationAndScatterInsetAreConfigurableAndValidated() throws Exception {
+        Settings settings = settings();
+        assertEquals(10, settings.integer("pre-game-seconds"));
+        assertEquals(480, settings.initialSaturationSeconds());
+        assertEquals(64, settings.scatterBorderInset());
+        settings.set("mecanicas.saturacion-inicial-segundos", 0);
+        assertDoesNotThrow(settings::validate);
+        settings.set("mecanicas.saturacion-inicial-segundos", 7201);
+        assertThrows(IllegalArgumentException.class, settings::validate);
+        settings.set("mecanicas.saturacion-inicial-segundos", 480);
+        settings.set("mundo.margen-seguridad-borde", 1200);
+        assertThrows(IllegalArgumentException.class, settings::validate);
+    }
+
     @Test void scenarioRangesRejectNonFiniteDropChances() throws Exception {
         Settings settings = settings();
         settings.set("escenarios.probabilidad-manzana-vanilla-plus", Double.NaN);

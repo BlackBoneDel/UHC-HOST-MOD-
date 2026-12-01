@@ -37,6 +37,8 @@ public final class Settings {
         };
     }
     public int noCleanSeconds() { return yaml.getInt("escenarios.no-clean-segundos", 30); }
+    public int initialSaturationSeconds() { return yaml.getInt("mecanicas.saturacion-inicial-segundos", 480); }
+    public int scatterBorderInset() { return yaml.getInt("mundo.margen-seguridad-borde", 64); }
     public long seed() { return yaml.getLong("mundo.semilla"); }
     public Topology topology() { return Topology.valueOf(string("topologia").toUpperCase(java.util.Locale.ROOT)); }
     public String preset() { return yaml.getString("escenarios.preajuste", "PERSONALIZADO"); }
@@ -140,10 +142,15 @@ public final class Settings {
     public void validate() {
         int radius = integer("mundo.radio");
         int separation = integer("mundo.min-distancia-scatter");
+        int scatterInset = scatterBorderInset();
         if (radius < 128 || radius > 20000 || integer("pre-game-seconds") < 0
             || integer("pre-game-seconds") > 600 || separation < 16
-            || separation > 2 * (radius - 32)) {
-            throw new IllegalArgumentException("World radius, scatter separation or pregame duration is invalid");
+            || scatterInset < 16 || scatterInset > radius - 32
+            || separation > 2 * (radius - scatterInset)) {
+            throw new IllegalArgumentException("World radius, safe scatter inset, separation or pregame duration is invalid");
+        }
+        if (initialSaturationSeconds() < 0 || initialSaturationSeconds() > 7200) {
+            throw new IllegalArgumentException("Initial saturation duration must be between 0 and 7200 seconds");
         }
         String worldName = string("mundo.nombre");
         if (worldName.isBlank() || worldName.contains("/") || worldName.contains("\\")

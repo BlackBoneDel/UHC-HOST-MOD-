@@ -178,6 +178,7 @@ public final class UhcCorePlugin extends JavaPlugin implements Listener {
     @Override public void onDisable() {
         Bukkit.getScheduler().cancelTasks(this);
         if (game != null) game.close();
+        if (heads != null) heads.shutdown();
         if (generation != null) generation.flush();
         if (combat != null) combat.close();
         if (bombs != null) bombs.close();

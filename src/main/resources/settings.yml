@@ -1,11 +1,12 @@
 topologia: STANDALONE
 proxy-lobby: lobby
-pre-game-seconds: 120
+pre-game-seconds: 10 # Countdown starts after scatter finishes; GUI and this value may change it (0-600).
 mundo:
   nombre: uhc_world
   radio: 1200
   semilla: 0
   min-distancia-scatter: 96
+  margen-seguridad-borde: 64 # Minimum X/Z inset from world border for each scatter destination.
 mecanicas:
   random-killer: true
   random-killer-periodo-segundos: 900
@@ -14,6 +15,7 @@ mecanicas:
   timebomb-segundos: 30
   golden-heads: true
   golden-heads-probabilidad: 0.65
+  saturacion-inicial-segundos: 480 # Keep player food and saturation full for 8 minutes after start (0-7200).
   scatter-seguro: true
   combat-logger-expiracion: AUTO_DEATH # AUTO_DEATH credits the last attacker; FORFEIT does not
 borde:
