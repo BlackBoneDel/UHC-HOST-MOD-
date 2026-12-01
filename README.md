@@ -46,11 +46,11 @@ El JAR sombreado se genera en `build/libs/`. La CI ejecuta las pruebas, PIT, val
 | Escenarios configurables | Activa reglas individuales o preajustes UHC Run, Meetup, Caos y Vanilla+ | Cambios persistidos en `settings.yml`; modos de drops incompatibles entre sí se excluyen |
 | Minería y recursos | CutClean, Hastey Boys, Timber, Double/Triple Ores, Double or Nothing, Blood Diamonds, Flower Power y Vanilla+ | Cambia drops, herramientas o interacción con recursos según los escenarios activos |
 | Restricciones de equipo | Barebones, Diamondless, Goldless, Fireless, Cold Weapons, NoFall, Bowless, Horseless, Maceless y SpearLess | Limita materiales, armas, monturas o tipos de daño de la partida |
-| Combate y botín | TimeBomb, NoClean, Golden Heads, Switcheroo y Bleeding Sweets | Golden Head se fabrica con 8 lingotes de oro alrededor de una cabeza de jugador; al consumirla da regeneración y absorción |
+| Combate y botín | TimeBomb, NoClean, Golden Heads, Switcheroo y Bleeding Sweets | Golden Head se fabrica con 8 lingotes de oro alrededor de una cabeza de jugador; es comestible en 0,8 s (la mitad de una manzana dorada) y da Regeneración II durante 7,5 s (1,5× los 5 s de la manzana dorada), más Absorción I durante 2 min |
 | Encantamiento | Infinite Enchanter | Entrega mesa, yunque, estanterías, lapislázuli y experiencia al iniciar |
 | Combat logger | Mantiene un proxy zombie temporal si alguien se desconecta tras combatir | Permite resolver el combate según la política `AUTO_DEATH` o `FORFEIT` configurada |
 | Espectadores y moderación | Freeze, mute, reportes, inspección de jugadores y herramientas staff | Separa tareas de supervisión de los permisos de participante; revisar la política de chat de congelados antes de liga |
-| Paneles y HUD | Dialogs para información/administración, tablist y scoreboard | Presenta estado, reglas, escenarios y datos de partida. La apariencia y los clics deben validarse con clientes gráficos |
+| Paneles y HUD | Dialogs para información/administración, tablist y scoreboard | Los botones ejecutan acciones autenticadas por `/uhc dialog`; confirman el cambio y vuelven a mostrar estado, settings, proceso de generación y borde live |
 | Estadísticas y persistencia | Perfil, Elo, leaderboard, reportes y checkpoints en SQLite o MySQL | Mantiene resultados entre reinicios de Paper; no recupera una partida activa que se interrumpió |
 | Compatibilidad y packs | Política estricta nativa o modo flexible con ViaVersion/ViaBackwards; pack nativo/legacy | Pack obligatorio seleccionado por protocolo. La equivalencia de combate entre versiones no está garantizada |
 | Idiomas, rangos y red | Español/inglés, permisos Bukkit/LuckPerms y transferencia BungeeCord opcional | Operación localizada y conexión a lobby cuando se configura topología `PROXY` |
@@ -79,6 +79,7 @@ Todos los comandos tienen el prefijo `/uhc` (también se registra `/uhccore`). L
 | `/uhc start` | `uhccore.admin` | Inicia si hay al menos dos participantes aptos y el estado del mundo permite jugar |
 | `/uhc reset` | `uhccore.admin` | Prepara el gestor para otra partida finalizada; no restablece el terreno |
 | `/uhc pregenerate start\|pause\|resume\|cancel` | `uhccore.admin` | Controla la pre-generación del radio configurado |
+| `/uhc border set <radio>` | `uhccore.admin` | Establece el radio inicial exacto y actualiza el borde cargado; solo con partida inactiva |
 | `/uhc border <radio> <segundos>` y `/uhc border confirm` | `uhccore.staff` | Programa una reducción manual; confirma dentro de 10 segundos |
 | `/uhc freeze <jugador>` / `/uhc unfreeze <jugador\|UUID>` | `uhccore.staff` | Congela o libera un jugador |
 | `/uhc mute <jugador>` | `uhccore.staff` | Alterna el mute local de staff |

@@ -8,7 +8,8 @@ command:
   lang-set: '<green>Language selected: English.</green>'
   freeze-usage: '<yellow>Usage: /uhc freeze <player> or /uhc unfreeze <player|UUID></yellow>'
   confirm-expired: '<red>Confirmation expired. Repeat the command.</red>'
-  border-usage: '<yellow>Usage: /uhc border <radius> <seconds>, then /uhc border confirm</yellow>'
+  border-usage: '<yellow>Usage: /uhc border set <radius> (initial, match idle) or /uhc border <radius> <seconds> then /uhc border confirm (shrink).</yellow>'
+  border-initial-set: '<green>Initial world radius and live border updated to <radius> blocks.</green>'
   border-confirm: '<yellow>Shrink border to <radius> in <seconds>s. Type /uhc border confirm within 10s.</yellow>'
   border-set: '<green>Manual shrink started. Final radius: <radius>.</green>'
   gen-usage: '<yellow>Usage: /uhc pregenerate <start|pause|resume|cancel></yellow>'
@@ -172,5 +173,8 @@ hud:
   border-boss: '<red>Phase <phase> · Border <radius></red>'
   hunter-boss: '<dark_purple>Hunter: <player> · Border <radius></dark_purple>'
   waiting: '<gold>Waiting for a UHC match</gold>'
+dialog:
+  action-confirmed: '<green>Action received and applied. Check the updated status here and in settings.yml.</green>'
+  unavailable: '<yellow>This client could not open the Dialog. Run an action with /uhc dialog ACTION; use /uhc info to inspect status.</yellow>'
 proxy:
   standalone: '<gray>Standalone server; no proxy lobby.</gray>'

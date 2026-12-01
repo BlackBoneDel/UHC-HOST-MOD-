@@ -42,6 +42,16 @@ class SettingsTest {
         assertThrows(IllegalArgumentException.class, config::validate);
     }
 
+    @Test void exactInitialBorderRadiusPersistsOnlyWhenScatterAndPhasesRemainSafe() throws Exception {
+        Settings config = settings();
+        config.setWorldRadius(1371);
+        assertEquals(1371, new Settings(folder.resolve("settings.yml").toFile(), Logger.getLogger("reload"))
+            .integer("mundo.radio"));
+        assertThrows(IllegalArgumentException.class, () -> config.setWorldRadius(500));
+        assertThrows(IllegalArgumentException.class, () -> config.setWorldRadius(100));
+        assertEquals(1371, config.integer("mundo.radio"), "Rejected radii must not mutate persisted settings");
+    }
+
     @Test void clampedProtocolFloorAndStrictRangePersist() throws Exception {
         Settings config = settings();
         config.set("compatibilidad.protocolo-minimo", 10);

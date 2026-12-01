@@ -3,7 +3,10 @@ package com.blackbone.uhccore.mechanic;
 import com.blackbone.uhccore.config.Settings;
 import com.blackbone.uhccore.i18n.LocaleManager;
 import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.Consumable;
 import io.papermc.paper.datacomponent.item.CustomModelData;
+import io.papermc.paper.datacomponent.item.FoodProperties;
+import io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -23,8 +26,7 @@ import org.bukkit.event.entity.ItemDespawnEvent;
 import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.meta.SkullMeta;
@@ -42,7 +44,6 @@ public final class GoldenHeadManager implements Listener {
     private final NamespacedKey key;
     private final NamespacedKey recipeKey;
     private final Set<UUID> onGround = new HashSet<>();
-    private final Set<UUID> consuming = new HashSet<>();
 
     public GoldenHeadManager(Plugin plugin, Settings settings, LocaleManager locales, UhcFreezeManager freeze) {
         this.plugin = plugin;
@@ -82,6 +83,10 @@ public final class GoldenHeadManager implements Listener {
         head.setItemMeta(meta);
         head.setData(DataComponentTypes.ITEM_MODEL, Key.key("uhccore", "golden_head"));
         head.setData(DataComponentTypes.CUSTOM_MODEL_DATA, CustomModelData.customModelData().addString("golden_head"));
+        head.setData(DataComponentTypes.FOOD, FoodProperties.food().nutrition(0).saturation(0)
+            .canAlwaysEat(true).build());
+        head.setData(DataComponentTypes.CONSUMABLE, Consumable.consumable().consumeSeconds(0.8f)
+            .animation(ItemUseAnimation.EAT).build());
         return head;
     }
 
@@ -109,23 +114,17 @@ public final class GoldenHeadManager implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void consume(PlayerInteractEvent event) {
-        if (!settings.bool("mecanicas.golden-heads") || freeze.isFrozen(event.getPlayer().getUniqueId())
-            || event.getItem() == null || !isGolden(event.getItem()) || !event.getAction().isRightClick()) return;
-        event.setCancelled(true);
+    public void consume(PlayerItemConsumeEvent event) {
+        if (!isGolden(event.getItem())) return;
+        if (!settings.bool("mecanicas.golden-heads")
+            || (freeze != null && freeze.isFrozen(event.getPlayer().getUniqueId()))) {
+            event.setCancelled(true);
+            return;
+        }
         Player player = event.getPlayer();
-        EquipmentSlot hand = event.getHand();
-        if (hand == null || !consuming.add(player.getUniqueId())) return;
-        Bukkit.getScheduler().runTask(plugin, () -> consuming.remove(player.getUniqueId()));
-
-        ItemStack item = hand == EquipmentSlot.OFF_HAND ? player.getInventory().getItemInOffHand()
-            : player.getInventory().getItemInMainHand();
-        if (!isGolden(item)) return;
-        if (item.getAmount() <= 1) {
-            if (hand == EquipmentSlot.OFF_HAND) player.getInventory().setItemInOffHand(null);
-            else player.getInventory().setItemInMainHand(null);
-        } else item.setAmount(item.getAmount() - 1);
-        player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 200, 1));
+        // A normal golden apple grants Regeneration II for 5 seconds. Golden Head
+        // keeps that strength for 7.5 seconds (1.5x healing) and is eaten in 0.8 s.
+        player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 150, 1));
         player.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 2400, 0));
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_PLAYER_BURP, 1, 1);
     }
@@ -152,6 +151,5 @@ public final class GoldenHeadManager implements Listener {
     public void shutdown() {
         Bukkit.removeRecipe(recipeKey);
         onGround.clear();
-        consuming.clear();
     }
 }

@@ -1,6 +1,7 @@
 package com.blackbone.uhccore.gui;
 
 import com.blackbone.uhccore.config.Settings;
+import com.blackbone.uhccore.domain.MatchClock;
 import com.blackbone.uhccore.game.UhcGameManager;
 import com.blackbone.uhccore.i18n.LocaleManager;
 import com.blackbone.uhccore.mechanic.ScenarioManager;
@@ -17,7 +18,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -157,10 +157,21 @@ public final class DialogMenus {
             button(player, "world:radius-up", en ? "World radius +100" : "Radio del mundo +100", en ? "Also resets the live border while the match is idle." : "Actualiza también el borde si la partida está inactiva."),
             button(player, "page:generation", en ? "Pregeneration and seed" : "Pre-generación y semilla", status),
             button(player, "page:more", en ? "Back" : "Volver", en ? "Return to administration." : "Volver a administración."));
+        String borderStatus;
+        if (worlds.world() == null) {
+            borderStatus = text(player, "Mundo aún no cargado; borde se aplicará al cargar: radio ",
+                "World not loaded yet; border will apply on load: radius ") + settings.integer("mundo.radio");
+        } else {
+            var border = worlds.world().getWorldBorder();
+            var center = border.getCenter();
+            borderStatus = text(player, "Borde REAL actual: ", "LIVE border now: ")
+                + Math.round(border.getSize() / 2.0) + text(player, " radio, centro ", " radius, center ")
+                + Math.round(center.getX()) + ", " + Math.round(center.getZ());
+        }
         showComponents(player, text(player, "Mundo, borde y generación", "World, border and generation"),
-            List.of(Component.text("Mundo: " + settings.string("mundo.nombre") + " · Radio: " + settings.integer("mundo.radio")
+            List.of(Component.text("Mundo: " + settings.string("mundo.nombre") + " · Radio configurado: " + settings.integer("mundo.radio")
                     + " · Semilla configurada: " + settings.seed()),
-                Component.text("Pre-generación: " + status)), buttons);
+                Component.text(borderStatus), Component.text("Pre-generación: " + status)), buttons);
     }
 
     private void showGeneration(Player player) {
@@ -183,31 +194,73 @@ public final class DialogMenus {
     private void showInfo(Player player) {
         boolean en = english(player);
         List<String> lines = new ArrayList<>();
-        lines.add(text(player, "Estado: ", "State: ") + game.state().name());
-        lines.add(text(player, "Preajuste: ", "Preset: ") + settings.preset());
-        lines.add(text(player, "Mundo: ", "World: ") + settings.string("mundo.nombre")
-            + " · " + text(player, "radio inicial ", "initial radius ") + settings.integer("mundo.radio")
-            + " · " + text(player, "semilla ", "seed ") + settings.seed());
+        String matchProgress = game.running()
+            ? text(player, " · tiempo transcurrido: ", " · elapsed: ") + game.elapsed() + "s"
+            : game.state() == MatchClock.State.PREGAME
+                ? text(player, " · cuenta atrás restante: ", " · countdown remaining: ") + game.secondsRemaining() + "s" : "";
+        lines.add(text(player, "Partida: ", "Match: ") + game.state().name() + matchProgress + " · "
+            + text(player, "participantes registrados: ", "registered participants: ") + game.alive().size());
+        lines.add(text(player, "Preajuste guardado: ", "Saved preset: ") + settings.preset());
+        lines.add(text(player, "Cuenta atrás: ", "Countdown: ") + settings.integer("pre-game-seconds") + "s"
+            + " · " + text(player, "saturación inicial: ", "initial saturation: ")
+            + settings.initialSaturationSeconds() + "s");
+        lines.add(text(player, "Random Killer: ", "Random Killer: ")
+            + text(player, settings.bool("mecanicas.random-killer") ? "ACTIVO" : "INACTIVO",
+                settings.bool("mecanicas.random-killer") ? "ON" : "OFF")
+            + " · " + text(player, "TimeBomb: ", "TimeBomb: ")
+            + text(player, settings.bool("mecanicas.timebomb") ? "ACTIVO" : "INACTIVO",
+                settings.bool("mecanicas.timebomb") ? "ON" : "OFF")
+            + " (" + settings.integer("mecanicas.timebomb-segundos") + "s)");
+        lines.add(text(player, "Golden Heads: ", "Golden Heads: ")
+            + text(player, settings.bool("mecanicas.golden-heads") ? "ACTIVO" : "INACTIVO",
+                settings.bool("mecanicas.golden-heads") ? "ON" : "OFF")
+            + " · " + text(player, "probabilidad ", "drop chance ")
+            + String.format(java.util.Locale.ROOT, "%.0f%%", settings.decimal("mecanicas.golden-heads-probabilidad") * 100)
+            + " · NoClean " + text(player, scenarios.enabled("no-clean") ? "ACTIVO" : "INACTIVO",
+                scenarios.enabled("no-clean") ? "ON" : "OFF") + " (" + settings.noCleanSeconds() + "s)");
+        lines.add(text(player, "Scatter seguro: ", "Safe scatter: ")
+            + text(player, settings.bool("mecanicas.scatter-seguro") ? "ACTIVO" : "INACTIVO",
+                settings.bool("mecanicas.scatter-seguro") ? "ON" : "OFF")
+            + " · " + text(player, "margen de borde ", "border inset ") + settings.scatterBorderInset());
         lines.add(text(player, "Topología: ", "Topology: ") + settings.topology()
-            + " · " + text(player, "pre-game ", "pregame ") + settings.integer("pre-game-seconds") + "s"
-            + " · " + text(player, "Random Killer: ", "Random Killer: ") + settings.bool("mecanicas.random-killer"));
-        lines.add(text(player, "Combat logger: ", "Combat logger: ") + settings.string("mecanicas.combat-logger-expiracion")
-            + " · " + text(player, "TimeBomb: ", "TimeBomb: ") + settings.integer("mecanicas.timebomb-segundos") + "s"
-            + " · " + text(player, "Golden Heads: ", "Golden Heads: ")
-            + settings.decimal("mecanicas.golden-heads-probabilidad"));
+            + " · " + text(player, "expiración de logger: ", "logger expiry: ")
+            + settings.string("mecanicas.combat-logger-expiracion"));
         lines.add(text(player, "Compatibilidad: ", "Compatibility: ") + settings.string("compatibilidad.modo")
             + " · " + settings.integer("compatibilidad.protocolo-minimo") + "–" + settings.integer("compatibilidad.protocolo-maximo"));
-        lines.add(text(player, "Borde actual: ", "Current border: ") + (worlds.world() == null ? "—"
-            : Math.round(worlds.world().getWorldBorder().getSize() / 2.0) + " bloques de radio"));
-        settings.borderSchedule().phases().forEach(phase -> lines.add(text(player, "Fase ", "Phase ")
-            + phase.startSeconds() + "s · " + phase.durationSeconds() + "s · radio " + phase.targetRadius()));
-        lines.add(text(player, "Escenarios activos:", "Active scenarios:"));
+
+        if (worlds.world() == null) {
+            lines.add(text(player, "Mundo no cargado; radio inicial configurado: ",
+                "World not loaded; configured initial radius: ") + settings.integer("mundo.radio")
+                + " · " + text(player, "semilla ", "seed ") + settings.seed());
+        } else {
+            var border = worlds.world().getWorldBorder();
+            var center = border.getCenter();
+            double radius = border.getSize() / 2.0;
+            lines.add(text(player, "Borde REAL en ", "LIVE border in ") + worlds.world().getName()
+                + " · " + text(player, "radio ", "radius ") + Math.round(radius)
+                + " · centro " + Math.round(center.getX()) + ", " + Math.round(center.getZ())
+                + " · X=" + Math.round(center.getX() - radius) + "…" + Math.round(center.getX() + radius)
+                + " Z=" + Math.round(center.getZ() - radius) + "…" + Math.round(center.getZ() + radius));
+        }
+
+        PregenerationManager.Progress progress = generation.progress();
+        String process = progress == null ? "IDLE" : progress.state().name() + " · "
+            + progress.generated() + "/" + progress.total()
+            + (progress.failed() ? " · FAILED" : progress.confirmed() ? " · CHECKPOINT OK" : " · SAVING CHECKPOINT");
+        lines.add(text(player, "Proceso de pre-generación: ", "Pregeneration process: ") + process);
+        lines.add(text(player, "Escenarios habilitados (se ejecutan en partida UHC):",
+            "Enabled scenarios (run in UHC matches):"));
         List<String> active = scenarios.enabledDescriptions(locales.language(player));
         if (active.isEmpty()) lines.add(text(player, "  Ninguno (UHC base)", "  None (vanilla UHC)"));
-        else for (String scenario : active) lines.add("  • " + scenario);
-        lines.add(text(player, "El modo UHC desactiva la regeneración natural de salud.",
-            "UHC mode disables natural health regeneration."));
-        showComponents(player, text(player, "UHC · Información actual", "UHC · Current configuration"),
+        else {
+            String activation = game.running()
+                ? text(player, " · ACTIVO en esta partida", " · RUNNING in this match")
+                : text(player, " · listo para la próxima partida", " · enabled for the next match");
+            for (String scenario : active) lines.add("  • " + scenario + activation);
+        }
+        lines.add(text(player, "Estado guardado en settings.yml; cambios de reglas bloqueados durante la partida.",
+            "Settings are saved to settings.yml; rule edits lock while a match is running."));
+        showComponents(player, text(player, "UHC · Estado y configuración real", "UHC · Live status and configuration"),
             lines.stream().map(line -> (Component) Component.text(line)).toList(), List.of());
     }
 
@@ -215,12 +268,10 @@ public final class DialogMenus {
         return ActionButton.builder(Component.text(label))
             .tooltip(Component.text(tooltip))
             .width(220)
-            .action(DialogAction.customClick((response, audience) -> {
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (!player.isOnline() || !player.hasPermission("uhccore.admin")) return;
-                    handle(player, action);
-                });
-            }, ClickCallback.Options.builder().uses(1).build()))
+            // Route buttons through the normal command dispatcher. This keeps the
+            // action on the server's authenticated command path, rather than relying
+            // on one-shot custom-click callbacks in the Dialog API.
+            .action(DialogAction.commandTemplate("/uhc dialog " + action))
             .build();
     }
 
@@ -229,12 +280,48 @@ public final class DialogMenus {
     }
 
     private void showComponents(Player player, String title, List<Component> body, List<ActionButton> buttons) {
-        List<DialogBody> dialogBody = new ArrayList<>();
-        for (Component line : body) dialogBody.add(DialogBody.plainMessage(line));
-        Dialog dialog = Dialog.create(builder -> builder.empty()
-            .base(DialogBase.builder(Component.text(title)).body(dialogBody).build())
-            .type(buttons.isEmpty() ? DialogType.notice() : DialogType.multiAction(buttons).build()));
-        player.showDialog(dialog);
+        try {
+            List<DialogBody> dialogBody = new ArrayList<>();
+            for (Component line : body) dialogBody.add(DialogBody.plainMessage(line));
+            Dialog dialog = Dialog.create(builder -> builder.empty()
+                .base(DialogBase.builder(Component.text(title)).body(dialogBody).build())
+                .type(buttons.isEmpty() ? DialogType.notice() : DialogType.multiAction(buttons).build()));
+            player.showDialog(dialog);
+        } catch (RuntimeException exception) {
+            plugin.getLogger().log(java.util.logging.Level.WARNING,
+                "Dialog API could not display a view to " + player.getName(), exception);
+            locales.send(player, "dialog.unavailable");
+            for (Component line : body) player.sendMessage(line);
+        }
+    }
+
+    /** Entry point for Dialog API command-template buttons and /uhc dialog. */
+    public void dispatch(Player player, String action) {
+        if (!player.hasPermission("uhccore.admin")) {
+            locales.send(player, "error.permission");
+            return;
+        }
+        boolean locked = (action.startsWith("world:") || action.startsWith("generation:")
+            || action.startsWith("core:") || action.startsWith("scenario:")
+            || action.startsWith("preset:")) && !game.editable();
+        try {
+            handle(player, action);
+            if (!locked && (action.startsWith("core:") || action.startsWith("scenario:")
+                || action.startsWith("preset:") || action.startsWith("world:")
+                || action.startsWith("generation:"))) {
+                locales.send(player, "dialog.action-confirmed");
+            }
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            locales.send(player, "command.invalid", "reason",
+                exception.getMessage() == null ? "-" : exception.getMessage());
+            showMain(player);
+        } catch (RuntimeException exception) {
+            plugin.getLogger().log(java.util.logging.Level.SEVERE,
+                "Dialog action failed for " + player.getName() + ": " + action, exception);
+            locales.send(player, "command.invalid", "reason",
+                exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage());
+            showMain(player);
+        }
     }
 
     private void handle(Player player, String action) {
@@ -305,20 +392,24 @@ public final class DialogMenus {
             else if (action.equals("generation:cancel")) generation.cancel();
             if (action.startsWith("generation:")) showGeneration(player); else showWorld(player);
         } catch (IllegalArgumentException | IllegalStateException exception) {
-            locales.send(player, "command.invalid", "reason", exception.getMessage() == null ? "-" : exception.getMessage());
-            showMain(player);
+            throw exception;
         }
     }
 
     private void changeRadius(int delta) {
+        if (!generation.ready()) throw new IllegalStateException("Wait for generation state to restore before changing the radius");
+        PregenerationManager.Progress progress = generation.progress();
+        if (progress != null && (progress.state() == PregenerationManager.State.RUNNING
+            || progress.state() == PregenerationManager.State.PAUSED)) {
+            throw new IllegalStateException("Cancel or complete pregeneration before changing the radius");
+        }
         int separation = settings.integer("mundo.min-distancia-scatter");
         var phases = settings.borderSchedule().phases();
-        int minimum = Math.max(128, (separation + 1) / 2 + 32);
+        int minimum = Math.max(128, settings.scatterBorderInset() + (separation + 1) / 2);
         if (!phases.isEmpty()) minimum = Math.max(minimum,
             phases.stream().mapToInt(com.blackbone.uhccore.domain.BorderPhase::targetRadius).max().orElse(0) + 1);
         int radius = Math.clamp(settings.integer("mundo.radio") + delta, minimum, 20000);
-        new com.blackbone.uhccore.domain.BorderSchedule(radius, phases);
-        settings.set("mundo.radio", radius);
+        settings.setWorldRadius(radius);
         if (worlds.world() != null && game.editable()) worlds.resetBorder();
     }
 

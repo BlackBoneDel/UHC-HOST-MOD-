@@ -127,6 +127,18 @@ public final class Settings {
         set("borde.fases", list);
     }
 
+    /** Validates scatter safety and shrink phases before persisting an exact initial border radius. */
+    public void setWorldRadius(int radius) {
+        int inset = scatterBorderInset();
+        int separation = integer("mundo.min-distancia-scatter");
+        if (radius < 128 || radius > 20000 || inset < 16 || inset > radius - 32
+            || separation < 16 || separation > 2 * (radius - inset)) {
+            throw new IllegalArgumentException("World radius is incompatible with the configured scatter safety margin");
+        }
+        new BorderSchedule(radius, borderSchedule().phases());
+        set("mundo.radio", radius);
+    }
+
     public void set(String key, Object value) {
         yaml.set(key, value);
         save();

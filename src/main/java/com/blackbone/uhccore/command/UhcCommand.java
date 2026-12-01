@@ -42,6 +42,9 @@ public final class UhcCommand implements BasicCommand {
                 case "help" -> lang.send(sender, "command.help");
                 case "info" -> { Player p = player(sender); if (p != null) plugin.dialogMenus().openInfo(p); }
                 case "config" -> { if (permission(sender, "uhccore.admin")) { Player p = player(sender); if (p != null) plugin.dialogMenus().openAdmin(p); } }
+                case "dialog" -> { if (permission(sender, "uhccore.admin") && args.length == 2) {
+                    Player p = player(sender); if (p != null) plugin.dialogMenus().dispatch(p, args[1]);
+                } }
                 case "staff" -> { if (permission(sender, "uhccore.staff")) { Player p = player(sender); if (p != null) plugin.staffPanel().hub(p, 0); } }
                 case "reports" -> { if (permission(sender, "uhccore.staff")) { Player p = player(sender); if (p != null) plugin.staffPanel().reportQueue(p); } }
                 case "lang" -> language(sender, args);
@@ -146,6 +149,22 @@ public final class UhcCommand implements BasicCommand {
     }
 
     private void border(CommandSender sender, String[] args) {
+        if (args.length >= 2 && args[1].equalsIgnoreCase("set")) {
+            if (!permission(sender, "uhccore.admin")) return;
+            if (args.length != 3) { plugin.locales().send(sender, "command.border-usage"); return; }
+            if (!plugin.game().editable()) { plugin.locales().send(sender, "config.locked"); return; }
+            if (!plugin.generation().ready()) { plugin.locales().send(sender, "match.restoring"); return; }
+            var progress = plugin.generation().progress();
+            if (progress != null && (progress.state() == com.blackbone.uhccore.world.PregenerationManager.State.RUNNING
+                || progress.state() == com.blackbone.uhccore.world.PregenerationManager.State.PAUSED)) {
+                plugin.locales().send(sender, "match.generating"); return;
+            }
+            int radius = Integer.parseInt(args[2]);
+            plugin.settings().setWorldRadius(radius);
+            if (plugin.worlds().world() != null) plugin.worlds().resetBorder();
+            plugin.locales().send(sender, "command.border-initial-set", "radius", String.valueOf(radius));
+            return;
+        }
         if (!permission(sender, "uhccore.staff")) return;
         if (args.length >= 2 && args[1].equalsIgnoreCase("confirm")) {
             PendingBorder pending = confirmations.remove(sender.getName());

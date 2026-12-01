@@ -8,7 +8,8 @@ command:
   lang-set: '<green>Idioma seleccionado: español.</green>'
   freeze-usage: '<yellow>Uso: /uhc freeze <jugador> o /uhc unfreeze <jugador|UUID></yellow>'
   confirm-expired: '<red>Confirmación caducada. Repite el comando.</red>'
-  border-usage: '<yellow>Uso: /uhc border <radio> <segundos> y después /uhc border confirm</yellow>'
+  border-usage: '<yellow>Uso: /uhc border set <radio> (inicial, partida inactiva) o /uhc border <radio> <segundos> y /uhc border confirm (contracción).</yellow>'
+  border-initial-set: '<green>Radio inicial del mundo y borde actual actualizados a <radius> bloques.</green>'
   border-confirm: '<yellow>Reducir el borde a <radius> en <seconds>s. Escribe /uhc border confirm en 10s.</yellow>'
   border-set: '<green>Contracción manual activada. Radio final: <radius>.</green>'
   gen-usage: '<yellow>Uso: /uhc pregenerate <start|pause|resume|cancel></yellow>'
@@ -172,5 +173,8 @@ hud:
   border-boss: '<red>Fase <phase> · Borde <radius></red>'
   hunter-boss: '<dark_purple>Cazador: <player> · Borde <radius></dark_purple>'
   waiting: '<gold>Esperando una partida UHC</gold>'
+dialog:
+  action-confirmed: '<green>Acción recibida y aplicada. Consulta aquí el estado actualizado y settings.yml.</green>'
+  unavailable: '<yellow>Este cliente no pudo abrir el Dialog. Puedes ejecutar acciones con /uhc dialog ACCION; usa /uhc info para consultar el estado.</yellow>'
 proxy:
   standalone: '<gray>Servidor standalone; no hay lobby de proxy.</gray>'
