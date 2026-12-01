@@ -28,6 +28,19 @@ class MatchClockTest {
         assertTrue(clock.ready(9000));
     }
 
+    @Test void countdownWaitsForScatterAndOnlyStartsAfterPlayersArePlaced() {
+        MatchClock clock = new MatchClock();
+        assertTrue(clock.beginWaiting(10, 1000));
+        assertEquals(MatchClock.State.PREGAME, clock.state());
+        assertEquals(10, clock.remaining(30000));
+        assertFalse(clock.ready(30000));
+        assertTrue(clock.startCountdown(30000));
+        assertEquals(10, clock.remaining(30000));
+        assertEquals(1, clock.remaining(39001));
+        assertTrue(clock.ready(40000));
+        assertFalse(clock.startCountdown(40000));
+    }
+
     @Test void illegalFinishAndElapsedBeforeStart() {
         MatchClock clock = new MatchClock();
         assertThrows(IllegalStateException.class, clock::finish);

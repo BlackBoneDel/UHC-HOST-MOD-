@@ -7,23 +7,39 @@ public final class MatchClock {
     private long pregameStartedAt;
     private long matchStartedAt;
     private int pregameSeconds;
+    private boolean countdownStarted;
 
     public State state() { return state; }
 
     public boolean begin(int seconds, long nowMillis) {
+        return beginWaiting(seconds, nowMillis) && startCountdown(nowMillis);
+    }
+
+    /** Locks the match while scatter completes, without consuming countdown time. */
+    public boolean beginWaiting(int seconds, long nowMillis) {
         if (state != State.IDLE || seconds < 0) return false;
         pregameSeconds = seconds;
         pregameStartedAt = nowMillis;
+        countdownStarted = false;
         state = State.PREGAME;
         return true;
     }
 
+    public boolean startCountdown(long nowMillis) {
+        if (state != State.PREGAME || countdownStarted) return false;
+        pregameStartedAt = nowMillis;
+        countdownStarted = true;
+        return true;
+    }
+
     public boolean ready(long nowMillis) {
-        return state == State.PREGAME && nowMillis - pregameStartedAt >= pregameSeconds * 1000L;
+        return state == State.PREGAME && countdownStarted
+            && nowMillis - pregameStartedAt >= pregameSeconds * 1000L;
     }
 
     public int remaining(long nowMillis) {
         if (state != State.PREGAME) return 0;
+        if (!countdownStarted) return pregameSeconds;
         return (int) Math.max(0, (pregameSeconds * 1000L - (nowMillis - pregameStartedAt) + 999) / 1000);
     }
 
@@ -48,5 +64,6 @@ public final class MatchClock {
         pregameStartedAt = 0;
         matchStartedAt = 0;
         pregameSeconds = 0;
+        countdownStarted = false;
     }
 }

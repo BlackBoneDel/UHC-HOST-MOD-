@@ -6,6 +6,7 @@ import com.blackbone.uhccore.config.Settings;
 import com.blackbone.uhccore.db.Database;
 import com.blackbone.uhccore.game.UhcGameManager;
 import com.blackbone.uhccore.gui.AdminPanel;
+import com.blackbone.uhccore.gui.DialogMenus;
 import com.blackbone.uhccore.gui.InfoPanel;
 import com.blackbone.uhccore.gui.MenuProtection;
 import com.blackbone.uhccore.gui.StaffPanel;
@@ -16,7 +17,9 @@ import com.blackbone.uhccore.mechanic.CombatLoggerManager;
 import com.blackbone.uhccore.mechanic.GoldenHeadManager;
 import com.blackbone.uhccore.mechanic.MatchProtection;
 import com.blackbone.uhccore.mechanic.MuteManager;
+import com.blackbone.uhccore.mechanic.ProjectileGhostingFix;
 import com.blackbone.uhccore.mechanic.RandomKillerManager;
+import com.blackbone.uhccore.mechanic.ScenarioManager;
 import com.blackbone.uhccore.mechanic.SpectatorManager;
 import com.blackbone.uhccore.mechanic.TimeBombManager;
 import com.blackbone.uhccore.mechanic.UhcFreezeManager;
@@ -55,12 +58,15 @@ public final class UhcCorePlugin extends JavaPlugin implements Listener {
     private PregenerationManager generation;
     private UhcFreezeManager freeze;
     private MuteManager mutes;
+    private ProjectileGhostingFix projectileGhostingFix;
     private GoldenHeadManager heads;
     private TimeBombManager bombs;
     private RandomKillerManager hunter;
     private UhcGameManager game;
     private CombatLoggerManager combat;
     private SpectatorManager spectators;
+    private ScenarioManager scenarios;
+    private DialogMenus dialogMenus;
     private AdminPanel adminPanel;
     private InfoPanel infoPanel;
     private StaffPanel staffPanel;
@@ -90,8 +96,10 @@ public final class UhcCorePlugin extends JavaPlugin implements Listener {
             versions = new ViaVersionBridge(this, settings, locales);
             worlds = new WorldManager(settings);
             generation = new PregenerationManager(this, database, worlds);
+            scenarios = new ScenarioManager(this, settings, locales, worlds);
             freeze = new UhcFreezeManager(this, locales, ranks);
             mutes = new MuteManager(this, locales);
+            projectileGhostingFix = new ProjectileGhostingFix(this);
             heads = new GoldenHeadManager(this, settings, locales, freeze);
             bombs = new TimeBombManager(settings, locales);
             hunter = new RandomKillerManager(settings, locales);
@@ -99,20 +107,23 @@ public final class UhcCorePlugin extends JavaPlugin implements Listener {
             var scatter = new ScatterManager(this);
             game = new UhcGameManager(this, settings, worlds, scatter, stats, database, locales, bombs,
                 heads, hunter, freeze, discord);
+            game.setScenarios(scenarios);
+            scenarios.setGame(game);
             combat = new CombatLoggerManager(this, settings, game, heads);
             game.setCombat(combat);
             spectators = new SpectatorManager(this, game, locales);
             game.setSpectators(spectators);
             adminPanel = new AdminPanel(settings, database, locales, versions, game, worlds, generation);
             infoPanel = new InfoPanel(settings, locales, game, worlds, stats);
+            dialogMenus = new DialogMenus(this, settings, game, worlds, generation, scenarios, locales, stats, ranks);
             staffPanel = new StaffPanel(this, locales, versions, freeze, mutes, game, reports);
             proxy = new ProxyBridge(this, settings);
             packs = new PackHost(this, settings, locales);
             PacketEvents.getAPI().init();
             hud = new UhcHud(settings, locales, game, worlds, generation, hunter,
-                new TablistPackets(locales, ranks));
+                new TablistPackets(locales, ranks, stats, generation));
 
-            for (Listener listener : List.of(this, freeze, mutes, heads, game, combat, spectators,
+            for (Listener listener : List.of(this, worlds, freeze, mutes, projectileGhostingFix, heads, game, combat, spectators, scenarios,
                     new MatchProtection(game, worlds), adminPanel, infoPanel, staffPanel, new MenuProtection())) {
                 Bukkit.getPluginManager().registerEvents(listener, this);
             }
@@ -132,6 +143,7 @@ public final class UhcCorePlugin extends JavaPlugin implements Listener {
         generation.tick();
         game.tick();
         combat.tick();
+        scenarios.tick();
         bombs.tick();
         if (ticks % 20 == 0) {
             List<Player> online = List.copyOf(Bukkit.getOnlinePlayers());
@@ -147,6 +159,14 @@ public final class UhcCorePlugin extends JavaPlugin implements Listener {
         stats.join(player, profile -> {
             if (profile.language() != null) locales.select(player, profile.language());
             ranks.join(player, profile.rank());
+            if (settings.topology() == Settings.Topology.PROXY && settings.proxyRole().equals("UHC")
+                && settings.proxyAutoQueue()) {
+                Bukkit.getScheduler().runTaskLater(this, () -> {
+                    if (player.isOnline() && game.queue(player)) {
+                        locales.send(player, "match.queue-joined", "count", String.valueOf(game.queuedCount()));
+                    }
+                }, 1L);
+            }
         });
         hud.join(player);
         versions.verifyLater(player, protocol -> {
@@ -169,9 +189,11 @@ public final class UhcCorePlugin extends JavaPlugin implements Listener {
     @Override public void onDisable() {
         Bukkit.getScheduler().cancelTasks(this);
         if (game != null) game.close();
+        if (heads != null) heads.shutdown();
         if (generation != null) generation.flush();
         if (combat != null) combat.close();
         if (bombs != null) bombs.close();
+        if (scenarios != null) scenarios.shutdown();
         if (hud != null) hud.close(Bukkit.getOnlinePlayers());
         if (packs != null) packs.close();
         if (discord != null) discord.close();
@@ -192,6 +214,8 @@ public final class UhcCorePlugin extends JavaPlugin implements Listener {
     public MuteManager mutes() { return mutes; }
     public UhcGameManager game() { return game; }
     public AdminPanel adminPanel() { return adminPanel; }
+    public DialogMenus dialogMenus() { return dialogMenus; }
+    public ScenarioManager scenarios() { return scenarios; }
     public InfoPanel infoPanel() { return infoPanel; }
     public StaffPanel staffPanel() { return staffPanel; }
     public ProxyBridge proxy() { return proxy; }

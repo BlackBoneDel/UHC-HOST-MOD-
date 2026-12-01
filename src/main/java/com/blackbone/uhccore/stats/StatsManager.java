@@ -68,6 +68,7 @@ public final class StatsManager {
     }
 
     public record Profile(PlayerStats stats, String language, String rank) { }
+    public record LeaderboardEntry(PlayerStats stats, String rank) { }
 
     public void join(Player player, Consumer<Profile> loaded) {
         UUID uuid = player.getUniqueId();
@@ -179,13 +180,18 @@ public final class StatsManager {
     }
 
     public CompletableFuture<List<PlayerStats>> leaderboard(int limit) {
+        return leaderboardEntries(limit).thenApply(entries -> entries.stream().map(LeaderboardEntry::stats).toList());
+    }
+
+    public CompletableFuture<List<LeaderboardEntry>> leaderboardEntries(int limit) {
         int count = Math.clamp(limit, 1, 100);
         return database.async(connection -> {
-            List<PlayerStats> result = new ArrayList<>();
-            try (PreparedStatement statement = connection.prepareStatement("SELECT * FROM players ORDER BY elo DESC, wins DESC LIMIT ?")) {
+            List<LeaderboardEntry> result = new ArrayList<>();
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT * FROM players ORDER BY elo DESC, wins DESC, played DESC, name ASC LIMIT ?")) {
                 statement.setInt(1, count);
                 try (ResultSet rows = statement.executeQuery()) {
-                    while (rows.next()) result.add(fromRow(rows));
+                    while (rows.next()) result.add(new LeaderboardEntry(fromRow(rows), rows.getString("rank_name")));
                 }
             }
             return result;

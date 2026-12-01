@@ -1,10 +1,10 @@
-# Roadmap (fuera del alcance de esta entrega)
+# Fuera del alcance actual
 
-UhcCore actual opera una sola partida y no incluye hooks para las extensiones siguientes:
+Estas ideas no están implementadas ni forman parte del producto disponible:
 
-- **Estados de staff** Online / Invisible / No Disturb, con notificaciones push de reportes. El flujo actual es revisión manual en `/uhc reports`; no existe ningún push.
-- **ViaRewind**, para estudiar compatibilidad histórica 1.7.x únicamente en servidores no competitivos. Requeriría ViaVersion y ViaBackwards; mientras exista el límite de altura y el piso 1.17, no se admiten esos clientes.
-- **Geyser + Floodgate / Bedrock**, con análisis independiente de hitboxes, controles e integridad PvP. No hay detección ni hook de Bedrock en el Core actual.
-- **Módulo `uhccore-nms` opcional**, solo si una necesidad futura de IA de mobs no puede resolverse mediante la API pública de Paper. El Core actual no incluye paperweight-userdev ni usa NMS.
+- Estados de staff (invisible/no molestar) y notificaciones push de reportes.
+- Compatibilidad con ViaRewind/Java 1.7.x.
+- Soporte Bedrock mediante Geyser/Floodgate.
+- Un módulo NMS opcional; el Core actual usa API de Paper y PacketEvents.
 
-Estas notas no constituyen funciones prometidas ni disponibles por defecto.
+Se considerarían solo ante una necesidad concreta y tras revisar su impacto en compatibilidad y competición.

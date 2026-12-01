@@ -1,41 +1,28 @@
-# Compatibilidad de clientes — UhcCore 26.3
+# Compatibilidad
 
-## Política competitiva
+## Servidor y protocolo
 
-El servidor **ejecuta Paper 26.3** (Java 25); el protocolo nativo se obtiene de `Bukkit.getUnsafe().getProtocolVersion()` y debe ser exactamente 777. Una futura versión de Paper con otro protocolo requiere adaptar el pack y volver a verificar el Core antes de habilitarla. ViaVersion solo traduce **paquetes**: no añade bloques, objetos ni mecánicas al servidor. La partida oficial usa `ESTRICTO`: protocolo del cliente **exactamente igual al nativo**. Esto minimiza discrepancias de hitbox, movimiento y timing. Ninguna opción de configuración de ViaVersion se modifica: UhcCore aplica sus reglas en su propio `settings.yml` y expulsa clientes no permitidos tras el cuarto tick del join.
+UhcCore está compilado para Paper **26.3**, Java **25** y protocolo nativo **777**. El modo `ESTRICTO` es el predeterminado y acepta solo el protocolo nativo. Una actualización de Paper/protocolo requiere recompilar y volver a verificar el plugin y sus packs.
 
-| Modo | ViaVersion | ViaBackwards | Rango aceptado |
-|---|---|---|---|
-| ESTRICTO (por defecto) | opcional | opcional | nativo…nativo |
-| FLEXIBLE | obligatorio | no instalado | nativo…nativo (clientes viejos imposibles) |
-| FLEXIBLE | obligatorio | instalado | máximo entre 755 y piso configurado…nativo |
+| Modo | Requisitos | Clientes aceptados |
+|---|---|---|
+| `ESTRICTO` | Ninguna integración adicional | Solo el protocolo nativo 777 |
+| `FLEXIBLE` | ViaVersion; ViaBackwards para versiones anteriores a la nativa | Desde el piso configurado, nunca inferior a 755 (Java 1.17), hasta el protocolo nativo |
 
-`755` es el protocolo de **Java 1.17** y no puede reducirse. Un piso inferior se clampa en el arranque con `WARNING`. UhcCore mantiene `compatibilidad.protocolo-minimo` y `protocolo-maximo` igual al valor nativo mientras está en modo estricto. Sin ViaVersion, la pestaña de compatibilidad deshabilita el modo flexible. En la pestaña y en `/uhc staff` aparecen la detección y la versión observada, respectivamente.
+ViaVersion traduce paquetes; no añade al servidor objetos o mecánicas que no existan en esa versión. El modo flexible puede cambiar movimiento, hitboxes o timing. No se recomienda para competición oficial sin pruebas con las versiones de cliente que se usarán. ViaRewind/1.7 y Bedrock no están soportados.
 
-> **Aviso permanente de la GUI:** «Activar el Modo Flexible puede introducir variaciones menores de hitbox/timing de combate entre clientes de distintas versiones. No recomendado para partidas oficiales de liga.»
+La versión del cliente se comprueba poco después de entrar. Durante esa comprobación se bloquean sus acciones; después se permite o rechaza según la política configurada. Sin ViaVersion no se habilita la compatibilidad flexible. No se cambia la configuración propia de ViaVersion/ViaBackwards.
 
-La identificación de protocolo usa `Via.getAPI().getPlayerVersion(player)` **4 ticks después** de `PlayerJoinEvent`. Durante esa espera UhcCore bloquea movimiento, daño y acciones del jugador sin verificar; no sustituye el rechazo de la versión fuera del rango. Protocolos desconocidos o superiores al servidor se rechazan. ViaBackwards debe estar instalado para los clientes anteriores a 26.3; no basta con instalar ViaVersion. El cliente antiguo recibe traducciones de los contenidos nativos, no el contenido original inexistente de su versión.
+## Colisiones de proyectiles
 
-## Decisión de producto — Freeze, ruta A (Prompt Maestro §6.7)
+UhcCore incluye una corrección experimental de ghosting para proyectiles contra jugadores: interpola cajas de colisión entre ticks, también comprueba cuando un jugador cruza un proyectil casi detenido y, si detecta un posible impacto, delega a Paper la ruta normal del golpe. No procesa ender pearls: el plugin de referencia tiene una incidencia abierta de pearl-catching. La geometría no añade margen de hitbox y una comprobación de rayo descarta candidatos ocultos por bloques; se valida la capacidad de impacto mediante Paper antes de invocar el golpe. El acceso a internals de Paper es reflexivo y no forma parte de una API estable: si el build no expone las clases/métodos esperados, la corrección se desactiva con un error explícito y no sustituye el daño manualmente. Cambiar de build de Paper exige repetir la validación en staging; CI solo prueba la interpolación, no el impacto real en un servidor.
 
-Se aplica la regla original: el chat normal de un jugador congelado se cancela y se reemite con prefijo `[Frozen]` **a todos los jugadores conectados**, no solo al staff. Los comandos `/msg` dirigidos a staff siguen disponibles. **Riesgo competitivo conocido:** ese chat público puede divulgar tácticas; el staff debe supervisarlo durante una partida oficial. No se presenta como una conversación privada de moderación.
+## Packs y red
 
-## Resource pack y conectividad
+El pack nativo contiene el modelo de cabeza dorada y recursos de HUD para Minecraft 26.3. El pack legacy conserva la fuente de espacios negativos para versiones antiguas, sin el modelo moderno. El servidor sirve ambos ZIP y selecciona uno según el protocolo; su descarga es obligatoria.
 
-El pack nativo `resourcepack/pack.mcmeta` declara formato `[97,1]`, que corresponde a 26.3. El pack `resourcepack/legacy/` contiene la misma fuente de espacios negativos sin el modelo de ítem moderno; su metadato abarca 1.17–26.2 y se sirve a clientes antiguos en modo flexible. En esas versiones, la cabeza dorada mantiene su forma de cabeza de jugador sin el modelo custom nuevo. Los dos `.zip` se generan en Gradle y se sirven en el puerto configurado; **abrir el puerto TCP** al público y configurar `resource-pack.host-publico` con DNS/IP de acceso público (no `localhost`, no una IP privada). El servidor detecta su IP local como ayuda inicial y avisa en consola si no se configuró el host público. Se envía el pack como **obligatorio** con SHA-1; el cliente puede rechazarlo y, en ese caso, Paper impide su entrada. No hay dependencia de CDN.
+Configura `resource-pack.host-publico` como DNS/IP alcanzable por los clientes y permite el puerto `resource-pack.puerto` (8088 por defecto) en firewall, NAT o proxy inverso. La detección automática de IP local solo es una ayuda y no garantiza conectividad externa. `url-externa` y `url-externa-legacy` son alternativas explícitas; deben servir los ZIP correspondientes sin alterarlos para que coincida el SHA-1 enviado al cliente.
 
-Para caída del microservidor se admite `resource-pack.url-externa` y, si se habilitan clientes antiguos, `url-externa-legacy` o una URL base terminada en `/`. Las URL externas deben servir exactamente los ZIP empaquetados (mismo SHA-1). Las decisiones de protocolo se toman antes de enviar el pack.
+## Estado de verificación
 
-## Procedimiento de prueba con clientes reales (pendiente en staging)
-
-`paper-plugin.yml` solicita que **ViaVersion** y **ViaBackwards** se carguen antes de UhcCore (ambos opcionales; solo ViaVersion comparte classpath). Con Paper 26.3/Java 25 y los JAR compatibles de ambos plugins, abrir temporalmente **FLEXIBLE** con piso 755 en un servidor de ensayo, nunca en la liga sin validación. Guardar versión de cada plugin, hora UTC, logs y resultado por cliente:
-
-1. Conectar clientes oficiales **26.3 (777)** y **1.17 (755)**; intentar mover, romper/colocar, atacar, abrir inventario y ejecutar un comando durante los cuatro ticks de verificación: no deben surtir efecto. Tras ser admitidos, comprobar el protocolo observado en `/uhc staff` y que el pack obligatorio correcto responde **HTTP 200** en `/uhccore-pack.zip` o `/uhccore-legacy-pack.zip`, con SHA-1 igual al ZIP del plugin. Verificar HUD/chat con ambos clientes, sin equiparar traducción a equivalencia competitiva.
-2. Rechazar el pack en cada cliente; Paper debe expulsarlo por ser obligatorio. Probar un cliente **inferior a 755** y uno **superior a 777** solo si ViaVersion puede negociar su login: UhcCore debe expulsarlos por política con versión/rango en el mensaje. Un cliente que ni siquiera alcanza el join por incompatibilidad de red se registra como **rechazo de conexión**, no como prueba del kick del Core.
-3. Quitar ViaBackwards (con ViaVersion presente) y confirmar que un 1.17 no puede entrar y FLEXIBLE queda limitado al nativo; quitar ViaVersion y confirmar que FLEXIBLE no se habilita. Restaurar **ESTRICTO** al terminar, comprobar que solo entra 777. Recoger mediciones de TPS/latencias y actas de `docs/validacion-manual.md` antes de liga.
-
-**Limitación (2026-11-18):** el test MockBukkit de la ventana solo comprueba eventos y temporización en protocolo nativo simulado; en este entorno no hay dos clientes reales, plugins externos ni mediciones de traducción. No presentar la CI como prueba de estas integraciones.
-
-## Extensiones no habilitadas
-
-ViaRewind (hasta 1.7.x) es una **extensión futura**, no un hook de UhcCore. Incluso con ViaVersion y ViaBackwards, el piso duro 1.17 bloquea esas versiones porque el mundo competitivo usa alturas fuera de sus límites. No se debe cambiar la configuración de terceros para eludir este piso.
+La CI ha comprobado la descarga del pack nativo, su SHA-1 y la selección del pack en el cliente headless nativo 26.3. No se han probado con clientes gráficos la aplicación visual, la aceptación/rechazo desde la pantalla de conexión ni el pack legacy a través de ViaVersion/ViaBackwards. Esas comprobaciones requieren clientes reales y un servidor de staging. Ver [cobertura y límites de pruebas](validacion-manual.md).

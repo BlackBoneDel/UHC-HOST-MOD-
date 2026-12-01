@@ -9,6 +9,7 @@ import com.blackbone.uhccore.resource.NegativeSpace;
 import com.blackbone.uhccore.world.PregenerationManager;
 import com.blackbone.uhccore.world.WorldManager;
 import fr.mrmicky.fastboard.adventure.FastBoard;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,15 +63,24 @@ public final class UhcHud {
             double radius = worlds.world() == null ? settings.integer("mundo.radio")
                 : worlds.world().getWorldBorder().getSize() / 2.0;
             String time = String.format("%02d:%02d", elapsed / 60, elapsed % 60);
-            board.updateLines(List.of(
+            List<Component> lines = new ArrayList<>(List.of(
                 Component.empty(),
                 locales.text(player, "hud.alive", "count", String.valueOf(game.alive().size())),
                 locales.text(player, "hud.time", "time", time),
                 locales.text(player, "hud.border", "radius", String.valueOf((int) Math.ceil(radius))),
                 locales.text(player, "hud.center", "x", worlds.world() == null ? "0" : String.valueOf((int) worlds.world().getWorldBorder().getCenter().getX()),
                     "z", worlds.world() == null ? "0" : String.valueOf((int) worlds.world().getWorldBorder().getCenter().getZ())),
-                Component.empty(),
-                locales.text(player, "hud.footer")));
+                Component.empty()));
+            if (progress != null && (progress.state() == PregenerationManager.State.RUNNING
+                || progress.state() == PregenerationManager.State.PAUSED)) {
+                lines.add(locales.text(player, "hud.generation", "done", String.valueOf(progress.generated()),
+                    "total", String.valueOf(progress.total()),
+                    "speed", String.format(java.util.Locale.ROOT, "%.1f", progress.perSecond()),
+                    "eta", progress.etaSeconds() < 0 ? "-" : String.valueOf(progress.etaSeconds())));
+            }
+            lines.add(Component.empty());
+            lines.add(locales.text(player, "hud.footer"));
+            board.updateLines(lines);
             if (progress != null && progress.state() == PregenerationManager.State.RUNNING) {
                 bar.name(NegativeSpace.shift(-8).append(locales.text(player, "hud.generation",
                     "done", String.valueOf(progress.generated()), "total", String.valueOf(progress.total()),

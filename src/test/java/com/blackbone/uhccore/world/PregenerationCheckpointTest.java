@@ -4,6 +4,23 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 
 class PregenerationCheckpointTest {
+    @Test void configuredBlockRadiusBecomesChunkRadiusWithACompleteBorderMargin() {
+        assertEquals(10, PregenerationManager.chunkRadiusForBlocks(128));
+        assertEquals(77, PregenerationManager.chunkRadiusForBlocks(1200));
+        assertEquals(1252, PregenerationManager.chunkRadiusForBlocks(20000));
+        int radius = 1200;
+        int chunkRadius = PregenerationManager.chunkRadiusForBlocks(radius);
+        for (int angle = 0; angle < 3600; angle++) {
+            double radians = angle * Math.PI / 1800.0;
+            int chunkX = (int) Math.floor(radius * Math.cos(radians) / 16.0);
+            int chunkZ = (int) Math.floor(radius * Math.sin(radians) / 16.0);
+            assertTrue((long) chunkX * chunkX + (long) chunkZ * chunkZ <= (long) chunkRadius * chunkRadius,
+                "configured border edge chunk must be inside the generation circle at angle " + angle);
+        }
+        assertThrows(IllegalArgumentException.class, () -> PregenerationManager.chunkRadiusForBlocks(127));
+        assertThrows(IllegalArgumentException.class, () -> PregenerationManager.chunkRadiusForBlocks(20001));
+    }
+
     @Test void countsOnlyChunksWithinTheCircularBorder() {
         var job = new PregenerationManager.Job("uhc", 8, 0, 0,
             PregenerationManager.State.RUNNING, System.currentTimeMillis());

@@ -24,6 +24,27 @@ class TranslationsTest {
         }
     }
 
+    @Test void generationEtaTemplatesRenderForTabAndSidebarInBothLanguages() {
+        var server = MockBukkit.mock();
+        try {
+            var player = server.addPlayer("EtaReader");
+            var locales = new LocaleManager(new File("src/main/resources/lang"));
+            var plain = PlainTextComponentSerializer.plainText();
+            String[] values = {"640", "1000", "12.5", "80s"};
+            assertTrue(plain.serialize(locales.text(player, "hud.tab-generation",
+                "done", values[0], "total", values[1], "speed", values[2], "eta", values[3])).contains("ETA 80s"));
+            assertTrue(plain.serialize(locales.text(player, "hud.generation",
+                "done", values[0], "total", values[1], "speed", values[2], "eta", "80")).contains("ETA 80s"));
+            locales.select(player, "en");
+            assertTrue(plain.serialize(locales.text(player, "hud.tab-generation",
+                "done", values[0], "total", values[1], "speed", values[2], "eta", values[3])).contains("ETA 80s"));
+            assertTrue(plain.serialize(locales.text(player, "hud.generation",
+                "done", values[0], "total", values[1], "speed", values[2], "eta", "80")).contains("ETA 80s"));
+        } finally {
+            MockBukkit.unmock();
+        }
+    }
+
     @Test void guiTextSwitchesLanguageAndUntrustedPlaceholdersStayLiteral() {
         var server = MockBukkit.mock();
         try {

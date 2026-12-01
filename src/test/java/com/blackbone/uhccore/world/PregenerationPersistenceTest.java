@@ -28,6 +28,7 @@ class PregenerationPersistenceTest {
         Files.copy(Path.of("src/main/resources/settings.yml"), folder.resolve("settings.yml"));
         Files.copy(Path.of("src/main/resources/database.yml"), folder.resolve("database.yml"));
         Settings settings = new Settings(folder.resolve("settings.yml").toFile(), Logger.getLogger("generation-test"));
+        settings.set("mundo.radio", 128);
         worlds = new WorldManager(settings);
         server.addSimpleWorld(settings.string("mundo.nombre"));
         database = new Database(folder.toFile(), Logger.getLogger("generation-test"));

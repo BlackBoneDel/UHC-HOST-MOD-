@@ -86,7 +86,12 @@ public final class RankManager implements UhcPermissible {
             rank = player.hasPermission("uhccore.rank.admin") ? "admin"
                 : player.hasPermission("uhccore.rank.staff") ? "staff" : defaultRank();
         }
-        return ranks.getString("ranks." + rank + ".prefix", "");
+        return prefixForRank(rank);
+    }
+
+    public String prefixForRank(String rank) {
+        String safeRank = rankNames().contains(rank) ? rank : defaultRank();
+        return ranks.getString("ranks." + safeRank + ".prefix", "");
     }
 
     @Override public boolean hasPermission(Player player, String permission) {

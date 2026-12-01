@@ -2,8 +2,9 @@ name: UhcCore
 version: ${version}
 main: com.blackbone.uhccore.UhcCorePlugin
 api-version: '26.3'
-description: Core de UHC competitivo, una partida activa por servidor
-author: BlackBoneDel
+description: UHC Core — UHC competitivo para Paper 26.3; una partida activa por servidor
+author: Denvdrite
+prefix: UHC Core
 load: POSTWORLD
 # Optional Paper server dependencies load before UhcCore; ViaVersion shares its API classpath.
 dependencies:
