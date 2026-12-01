@@ -10,6 +10,8 @@ import com.blackbone.uhccore.world.WorldManager;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.logging.Logger;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +45,23 @@ class DialogMenusTest {
     }
 
     @AfterEach void tearDown() { MockBukkit.unmock(); }
+
+    @Test void configEntryPointFallsBackToUsableAdminCommandsIfDialogConstructionFails() {
+        var admin = server.addPlayer("ConfigAdmin");
+        admin.addAttachment(plugin, "uhccore.admin", true);
+
+        assertDoesNotThrow(() -> dialogs.openAdmin(admin));
+
+        StringBuilder messages = new StringBuilder();
+        for (int i = 0; i < 7; i++) {
+            Component message = admin.nextComponentMessage();
+            assertNotNull(message, "Config fallback should send all seven guidance messages");
+            messages.append(PlainTextComponentSerializer.plainText().serialize(message)).append('\n');
+        }
+        assertTrue(messages.toString().contains("/uhc info"), messages.toString());
+        assertTrue(messages.toString().contains("/uhc dialog scenario:cutclean"), messages.toString());
+        assertTrue(messages.toString().contains("/uhc border set"), messages.toString());
+    }
 
     @Test void commandDispatchFromDialogActuallyPersistsScenarioToggle() throws Exception {
         var admin = server.addPlayer("DialogAdmin");

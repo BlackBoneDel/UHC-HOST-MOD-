@@ -88,6 +88,16 @@ def send_command(process: subprocess.Popen, command: str) -> None:
     process.stdin.flush()
 
 
+def wait_for_file_contains(path: Path, text: str, timeout: int = 30) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if path.is_file() and text in path.read_text(errors="replace"):
+            return
+        time.sleep(0.25)
+    contents = path.read_text(errors="replace") if path.is_file() else "<file not created>"
+    raise RuntimeError(f"{path} did not contain {text!r} within {timeout}s; contents: {contents[-2000:]}")
+
+
 def check_checkpoint(server: Path) -> None:
     # Paper's on-disk multiworld layout can change; the successful start/pause/
     # cancel commands and this persisted checkpoint prove Bukkit created the
@@ -150,10 +160,17 @@ def main(artifact: Path) -> None:
                 raise RuntimeError("UhcCore did not initialize its permissions/database")
             check_pack(artifact)
             if os.environ.get("UHCCORE_CLIENT_PROBE") == "1":
+                # Give the offline-mode probe an actual admin permission so this
+                # validates /uhc config rather than only checking command parsing.
+                send_command(process, "op UhcProbe")
+                wait_for_log(process, log_path, "Made UhcProbe a server operator", 30)
                 subprocess.run(
                     [sys.executable, "scripts/probe_paper_client.py", "127.0.0.1", "25565"],
                     check=True, timeout=120,
                 )
+                settings_path = server / "plugins/UhcCore/settings.yml"
+                wait_for_file_contains(settings_path, "    cutclean: true")
+                print("CLIENT_CONFIG_PERSISTENCE_OK settings.yml cutclean=true", flush=True)
             send_command(process, "uhc info")
             wait_for_log(process, log_path, "Este comando requiere un jugador", 30)
             wait_for_log(process, log_path, "Generation checkpoint ready: no previous job", 30)

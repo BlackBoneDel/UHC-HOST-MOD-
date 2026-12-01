@@ -3,8 +3,11 @@
 
 This uses ProtoBot as a real offline-mode Minecraft protocol client. It
 acknowledges the required pack only after fetching its URL and checking SHA-1,
-then sends /uhc info and verifies the server emits its native show_dialog
-packet. It does not render a GUI or assert that a human sees/clicks the dialog.
+then sends /uhc config as an operator, toggles CutClean through the same
+server-side action command used by buttons, and verifies the server emits
+native show_dialog packets. The smoke harness also checks that CutClean was
+persisted to settings.yml. It does not render a GUI or assert that a human
+sees/clicks the dialog.
 """
 
 from __future__ import annotations
@@ -50,7 +53,7 @@ def download_pack(url: str, expected_sha1: str) -> int:
 async def run(host: str, port: int) -> None:
     bot = Bot(host, port=port, username="UhcProbe", version="26.3", resolve_srv=False)
     pack_done = asyncio.get_running_loop().create_future()
-    dialog_seen = asyncio.get_running_loop().create_future()
+    dialogs_seen: asyncio.Queue[object] = asyncio.Queue()
 
     async def on_pack_push(packet) -> None:
         if pack_done.done():
@@ -83,9 +86,8 @@ async def run(host: str, port: int) -> None:
         )
         pack_done.set_result((url, size, expected_sha1))
 
-    def on_show_dialog(_packet) -> None:
-        if not dialog_seen.done():
-            dialog_seen.set_result(True)
+    def on_show_dialog(packet) -> None:
+        dialogs_seen.put_nowait(packet)
 
     bot.on(f"packet:play:{PLAY_CLIENTBOUND_RESOURCE_PACK_PUSH}", on_pack_push)
     bot.on(f"packet:play:{PLAY_CLIENTBOUND_SHOW_DIALOG}", on_show_dialog)
@@ -97,9 +99,15 @@ async def run(host: str, port: int) -> None:
         url, size, digest = await asyncio.wait_for(pack_done, timeout=30)
         print(f"CLIENT_LOGIN_OK version=26.3 username={bot.username}", flush=True)
         print(f"CLIENT_PACK_OK bytes={size} sha1={digest} url={url}", flush=True)
+        await bot.send_command("/uhc config")
+        await asyncio.wait_for(dialogs_seen.get(), timeout=20)
+        print("CLIENT_CONFIG_COMMAND_OK dialog=play:0x8f permission=admin", flush=True)
+        await bot.send_command("/uhc dialog scenario:cutclean")
+        await asyncio.wait_for(dialogs_seen.get(), timeout=20)
+        print("CLIENT_CONFIG_ACTION_OK action=scenario:cutclean", flush=True)
         await bot.send_command("/uhc info")
-        await asyncio.wait_for(dialog_seen, timeout=20)
-        print("CLIENT_DIALOG_PACKET_OK packet=play:0x8f", flush=True)
+        await asyncio.wait_for(dialogs_seen.get(), timeout=20)
+        print("CLIENT_INFO_COMMAND_OK dialog=play:0x8f", flush=True)
     finally:
         await bot.close()
 

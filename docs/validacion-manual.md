@@ -2,9 +2,9 @@
 
 ## Comprobaciones automatizadas
 
-La CI [46518844902](https://github.com/BlackBoneDel/UHC-HOST-MOD-/actions/runs/46518844902) pasó las pruebas JUnit/MockBukkit, PIT, build y validación de JAR/packs. Arrancó Paper 26.3 y comprobó registro del plugin/comando, SQLite, host HTTP del pack y comandos de control de pre-generación. Un cliente headless ProtoBot de protocolo 26.3 inició sesión en modo offline, descargó el pack obligatorio, verificó su SHA-1, envió estados de aceptación/carga y recibió el paquete Dialog al solicitar información.
+La CI ejecuta pruebas JUnit/MockBukkit, PIT, build y validación del JAR/packs; arranca Paper 26.3 y verifica el registro del plugin/comando, SQLite, el host HTTP del pack y los comandos de pre-generación. El cliente headless de protocolo 26.3 inicia sesión en modo offline, descarga y valida el SHA-1 del pack, luego ejecuta `/uhc config` con permiso de operador, confirma que llega un Dialog, activa `cutclean` por `/uhc dialog scenario:cutclean` y comprueba que `settings.yml` persiste el cambio. También solicita `/uhc info` y confirma su Dialog.
 
-Esto es evidencia de integración protocolaria en CI, no de experiencia gráfica ni de una partida competitiva. MockBukkit comprueba lógica acotada —incluidos escenarios y persistencia— pero no reemplaza recorridos completos dentro de Paper.
+La ruta de fallback para un Dialog API no disponible se cubre en MockBukkit: `/uhc config` debe contestar con comandos alternativos y no lanzar una excepción. Esto es evidencia de integración protocolaria y persistencia en CI, no de renderizado gráfico ni de una partida competitiva. MockBukkit comprueba lógica acotada —incluidos escenarios y persistencia— pero no reemplaza recorridos completos dentro de Paper.
 
 ## Aún requiere staging y/o clientes humanos
 
