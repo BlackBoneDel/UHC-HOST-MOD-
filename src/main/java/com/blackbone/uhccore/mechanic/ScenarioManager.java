@@ -1,16 +1,15 @@
 package com.blackbone.uhccore.mechanic;
 
 import com.blackbone.uhccore.config.Settings;
+import com.blackbone.uhccore.domain.NoCleanProtection;
 import com.blackbone.uhccore.game.UhcGameManager;
 import com.blackbone.uhccore.i18n.LocaleManager;
 import com.blackbone.uhccore.world.WorldManager;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -92,7 +91,7 @@ public final class ScenarioManager implements Listener {
     private final WorldManager worlds;
     private final Set<UUID> timberBreaking = new HashSet<>();
     private final Set<UUID> switchedProjectiles = new HashSet<>();
-    private final Map<UUID, Long> protectedUntil = new HashMap<>();
+    private final NoCleanProtection noCleanProtection = new NoCleanProtection();
     private UhcGameManager game;
 
     public ScenarioManager(Plugin plugin, Settings settings, LocaleManager locales, WorldManager worlds) {
@@ -106,8 +105,7 @@ public final class ScenarioManager implements Listener {
     public List<Scenario> scenarios() { return SCENARIOS; }
     public boolean enabled(String id) { return settings.scenarioEnabled(id); }
     public void tick() {
-        long now = System.nanoTime();
-        protectedUntil.entrySet().removeIf(entry -> entry.getValue() <= now);
+        noCleanProtection.expire(System.nanoTime());
     }
 
     public List<String> enabledDescriptions(String language) {
@@ -195,8 +193,7 @@ public final class ScenarioManager implements Listener {
             killer.getWorld().dropItemNaturally(killer.getLocation(), remainder);
         }
         if (enabled("no-clean")) {
-            long until = System.nanoTime() + settings.noCleanSeconds() * 1_000_000_000L;
-            protectedUntil.put(killerId, until);
+            noCleanProtection.protect(killerId, settings.noCleanSeconds(), System.nanoTime());
             killer.sendMessage(locales.text(killer, "scenario.no-clean-protected", "seconds",
                 String.valueOf(settings.noCleanSeconds())));
         }
@@ -499,23 +496,18 @@ public final class ScenarioManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void pvp(EntityDamageByEntityEvent event) {
-        if (game == null || !game.running() || !(event.getEntity() instanceof Player victim) || !arena(victim.getWorld())) return;
+        if (game == null || !game.running() || !(event.getEntity() instanceof Player victim)
+            || !arena(victim.getWorld()) || !game.isAlive(victim.getUniqueId())) return;
         if (!enabled("no-clean")) return;
-        long now = System.nanoTime();
-        Long victimProtectedTo = protectedUntil.get(victim.getUniqueId());
-        if (victimProtectedTo != null) {
-            if (victimProtectedTo > now) {
-                event.setCancelled(true);
-                locales.send(victim, "scenario.no-clean-hit");
-                return;
-            }
-            protectedUntil.remove(victim.getUniqueId());
-        }
         Player attacker = projectileOwner(event.getDamager());
         if (attacker == null || !game.isAlive(attacker.getUniqueId())) return;
-        Long attackerProtectedTo = protectedUntil.remove(attacker.getUniqueId());
-        if (attackerProtectedTo != null && attackerProtectedTo > now) {
+        long now = System.nanoTime();
+        if (noCleanProtection.endOnAttack(attacker.getUniqueId(), now)) {
             locales.send(attacker, "scenario.no-clean-protection-ended");
+        }
+        if (noCleanProtection.blocksIncoming(victim.getUniqueId(), now)) {
+            event.setCancelled(true);
+            locales.send(victim, "scenario.no-clean-hit");
         }
     }
 
@@ -540,7 +532,7 @@ public final class ScenarioManager implements Listener {
     }
 
     public void shutdown() {
-        protectedUntil.clear();
+        noCleanProtection.clear();
         timberBreaking.clear();
         switchedProjectiles.clear();
     }
