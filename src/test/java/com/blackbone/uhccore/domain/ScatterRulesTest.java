@@ -5,6 +5,12 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ScatterRulesTest {
+    @Test void scatterStaysConfigurablyInsideTheWorldBorder() {
+        assertEquals(1136, ScatterRules.safeRadius(1200, 64));
+        assertThrows(IllegalArgumentException.class, () -> ScatterRules.safeRadius(100, 100));
+        assertThrows(IllegalArgumentException.class, () -> ScatterRules.safeRadius(100, -1));
+    }
+
     @Test void safeSurfaceAndSquaredSeparation() {
         var here = new ScatterRules.Spot(0, 70, 0);
         var assigned = List.of(new ScatterRules.Spot(100, 70, 0));

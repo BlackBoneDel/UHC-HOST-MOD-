@@ -1,11 +1,21 @@
-topologia: STANDALONE
+topologia: STANDALONE # STANDALONE = one backend; PROXY = separate Velocity backends.
+proxy-role: LOBBY # Set to UHC on the match backend; LOBBY joins transfer to proxy-uhc.
 proxy-lobby: lobby
-pre-game-seconds: 120
+proxy-uhc: uhc
+proxy-auto-queue: true # On the dedicated UHC backend, eligible arrivals enter the match queue after profile load.
+pre-game-seconds: 10 # Countdown starts after scatter finishes; GUI and this value may change it (0-600).
 mundo:
   nombre: uhc_world
   radio: 1200
   semilla: 0
+  venas:
+    modo: VANILLA # VANILLA, LARGE (larger real ore clusters), SMALL_BONUS (smaller clusters, larger drops).
+    multiplicador-tamano: 2.0 # Applied to LARGE size or inverse to SMALL_BONUS size; 1.0-4.0.
+    multiplicador-drop: 2.0 # Extra drop factor for SMALL_BONUS; 1.0-8.0; stacks split safely.
+  cuevas:
+    extra-por-chunk: 0 # Additional short underground tunnels per newly generated chunk; 0-4, vanilla default.
   min-distancia-scatter: 96
+  margen-seguridad-borde: 64 # Minimum X/Z inset from world border for each scatter destination.
 mecanicas:
   random-killer: true
   random-killer-periodo-segundos: 900
@@ -14,6 +24,8 @@ mecanicas:
   timebomb-segundos: 30
   golden-heads: true
   golden-heads-probabilidad: 0.65
+  regeneracion-natural-salud: false # UHC default: disabled, independent of terrain generation.
+  saturacion-inicial-segundos: 480 # Keep player food and saturation full for 8 minutes after start (0-7200).
   scatter-seguro: true
   combat-logger-expiracion: AUTO_DEATH # AUTO_DEATH credits the last attacker; FORFEIT does not
 borde:
@@ -39,3 +51,32 @@ resource-pack:
   url-externa-legacy: ''
 discord:
   webhook-url: ''
+escenarios:
+  preajuste: PERSONALIZADO
+  activos:
+    cutclean: false
+    hastey-boys: false
+    timber: false
+    double-ores: false
+    triple-ores: false
+    double-or-nothing: false
+    barebones: false
+    diamondless: false
+    goldless: false
+    blood-diamonds: false
+    no-clean: false
+    fireless: false
+    cold-weapons: false
+    no-fall: false
+    bowless: false
+    horseless: false
+    maceless: false
+    spearless: false
+    switcheroo: false
+    bleeding-sweets: false
+    flower-power: false
+    infinite-enchanter: false
+    vanilla-plus: false
+  no-clean-segundos: 30
+  probabilidad-manzana-vanilla-plus: 0.08
+  probabilidad-pedernal-vanilla-plus: 0.15

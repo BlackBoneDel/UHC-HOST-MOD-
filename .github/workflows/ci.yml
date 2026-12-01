@@ -20,6 +20,11 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: gradle
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install pinned offline-mode protocol client for Paper probe
+        run: python -m pip install "git+https://github.com/ImWuMie/mc-proto-bot.git@71fce9b6f177f3392705f43ae51f7485bb5868d7"
       - name: Unit tests (JUnit 5 / MockBukkit)
         run: |
           set -o pipefail
@@ -35,17 +40,17 @@ jobs:
       - name: Verify shaded JAR and both resource packs
         run: |
           set -o pipefail
-          python3 scripts/verify_artifacts.py build/libs/uhccore-1.0.0.jar 2>&1 | tee -a build-result.log
+          python3 scripts/verify_artifacts.py build/libs/uhccore-1.2.0.jar 2>&1 | tee -a build-result.log
       - name: Boot and smoke-test official Paper 26.3
         timeout-minutes: 8
         run: |
           set -o pipefail
-          python3 scripts/smoke_paper.py build/libs/uhccore-1.0.0.jar 2>&1 | tee -a build-result.log
+          UHCCORE_CLIENT_PROBE=1 python3 scripts/smoke_paper.py build/libs/uhccore-1.2.0.jar 2>&1 | tee -a build-result.log
       - uses: actions/upload-artifact@v7
         if: success()
         with:
           name: uhccore-shaded-plugin
-          path: build/libs/uhccore-1.0.0.jar
+          path: build/libs/uhccore-1.2.0.jar
           if-no-files-found: error
           retention-days: 7
       - name: Annotate failed build diagnostics
@@ -53,6 +58,20 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import xml.etree.ElementTree as ET
+          failures = []
+          for report in Path('build/test-results/test').glob('TEST-*.xml'):
+              root = ET.parse(report).getroot()
+              for case in root.iter('testcase'):
+                  failure = case.find('failure')
+                  if failure is None:
+                      failure = case.find('error')
+                  if failure is not None:
+                      details = (failure.get('message') or failure.tag) + ': ' + (failure.text or '')
+                      failures.append(f"{case.get('classname')}.{case.get('name')}: {details}")
+          if failures:
+              concise = '\n'.join(failures)[-3000:]
+              print('::error title=JUnit failure summary::' + concise.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
           path = Path('build-result.log')
           lines = path.read_text(errors='replace').splitlines() if path.exists() else ['No Gradle log was produced']
           message = '\n'.join(lines[-110:])[-14000:]

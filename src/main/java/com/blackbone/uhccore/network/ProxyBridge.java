@@ -17,9 +17,16 @@ public final class ProxyBridge {
     }
 
     public boolean sendToLobby(Player player) {
+        return send(player, settings.proxyLobbyServer());
+    }
+
+    public boolean sendToUhc(Player player) {
+        return send(player, settings.proxyUhcServer());
+    }
+
+    private boolean send(Player player, String destination) {
         if (settings.topology() != Settings.Topology.PROXY) return false;
-        String destination = settings.string("proxy-lobby");
-        if (destination.isBlank()) throw new IllegalStateException("Proxy lobby is not configured");
+        if (destination.isBlank()) throw new IllegalStateException("Proxy destination is not configured");
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             DataOutputStream stream = new DataOutputStream(bytes);

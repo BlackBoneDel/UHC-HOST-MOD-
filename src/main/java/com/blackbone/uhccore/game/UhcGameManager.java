@@ -2,6 +2,7 @@ package com.blackbone.uhccore.game;
 
 import com.blackbone.uhccore.config.Settings;
 import com.blackbone.uhccore.db.Database;
+import com.blackbone.uhccore.domain.BorderClamp;
 import com.blackbone.uhccore.domain.BorderPhase;
 import com.blackbone.uhccore.domain.BorderSchedule;
 import com.blackbone.uhccore.domain.MatchClock;
@@ -27,7 +28,10 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Level;
+import java.time.Duration;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -121,6 +125,7 @@ public final class UhcGameManager implements Listener {
     private final DiscordAnnouncer discord;
     private final MatchClock clock = new MatchClock();
     private final Set<UUID> alive = new HashSet<>();
+    private final Set<UUID> queued = new HashSet<>();
     private final Set<UUID> eliminated = new HashSet<>();
     private final Map<UUID, String> names = new HashMap<>();
     private final Map<UUID, PregamePlayer> pregamePlayers = new HashMap<>();
@@ -130,10 +135,13 @@ public final class UhcGameManager implements Listener {
     private CompletableFuture<Void> pendingScatter;
     private CombatLoggerManager combat;
     private SpectatorManager spectators;
+    private com.blackbone.uhccore.mechanic.ScenarioManager scenarios;
     private BorderSchedule border;
     private boolean scatterReady;
     private int borderPhase = -1;
+    private long borderTransition;
     private long lastSecond = -1;
+    private int lastCountdownSecond = -1;
     private long startedWall;
     private UUID matchId;
 
@@ -148,12 +156,25 @@ public final class UhcGameManager implements Listener {
 
     public void setCombat(CombatLoggerManager combat) { this.combat = combat; }
     public void setSpectators(SpectatorManager spectators) { this.spectators = java.util.Objects.requireNonNull(spectators); }
+    public void setScenarios(com.blackbone.uhccore.mechanic.ScenarioManager scenarios) { this.scenarios = scenarios; }
     public MatchClock.State state() { return clock.state(); }
     public boolean running() { return clock.state() == MatchClock.State.RUNNING; }
     public boolean resultConfirmed() { return resultConfirmed; }
     public boolean editable() { return clock.state() == MatchClock.State.IDLE || clock.state() == MatchClock.State.FINISHED; }
     public boolean isAlive(UUID id) { return alive.contains(id); }
     public boolean isEliminated(UUID id) { return eliminated.contains(id); }
+    public boolean isQueued(UUID id) { return queued.contains(id); }
+    public int queuedCount() { return queued.size(); }
+
+    public boolean queue(Player player) {
+        if (clock.state() != MatchClock.State.IDLE || freeze.isFrozen(player.getUniqueId())
+            || !player.hasPermission("uhccore.play") || !stats.ready(player.getUniqueId())) return false;
+        return queued.add(player.getUniqueId());
+    }
+
+    public boolean unqueue(UUID id) {
+        return !alive.contains(id) && queued.remove(id);
+    }
     public boolean shouldSpectate(UUID id) {
         return eliminated.contains(id) || (state() != MatchClock.State.IDLE
             && (!alive.contains(id) || combat.hasProxy(id)));
@@ -169,27 +190,32 @@ public final class UhcGameManager implements Listener {
 
     public boolean begin() {
         if (clock.state() != MatchClock.State.IDLE) return false;
-        List<Player> players = new ArrayList<>(Bukkit.getOnlinePlayers());
-        players.removeIf(player -> freeze.isFrozen(player.getUniqueId()) || !player.hasPermission("uhccore.play"));
-        if (players.size() < 2) throw new IllegalStateException("At least two eligible players required");
+        List<Player> players = queued.stream().map(Bukkit::getPlayer).filter(java.util.Objects::nonNull)
+            .filter(Player::isOnline).filter(player -> !freeze.isFrozen(player.getUniqueId()))
+            .filter(player -> player.hasPermission("uhccore.play"))
+            .toList();
+        queued.removeIf(id -> Bukkit.getPlayer(id) == null || players.stream().noneMatch(p -> p.getUniqueId().equals(id)));
+        if (players.size() < 2) throw new IllegalStateException("At least two eligible players must join the queue");
         if (players.stream().anyMatch(player -> !stats.ready(player.getUniqueId()))) {
             throw new ProfilesLoadingException();
         }
         border = settings.borderSchedule();
+        borderTransition++; // invalidate delayed clamps left over from a prior match
         World world = worlds.ensureWorld();
         worlds.resetBorder();
         matchId = UUID.randomUUID();
         resultConfirmed = false;
         statsWrites.clear();
         alive.clear(); eliminated.clear(); names.clear(); eliminationOrder.clear(); pregamePlayers.clear();
-        scatterReady = false; borderPhase = -1; lastSecond = -1;
-        clock.begin(settings.integer("pre-game-seconds"), now());
+        scatterReady = false; borderPhase = -1; lastSecond = -1; lastCountdownSecond = -1;
+        clock.beginWaiting(settings.integer("pre-game-seconds"), now());
         try {
             for (Player player : players) {
                 alive.add(player.getUniqueId()); names.put(player.getUniqueId(), player.getName());
                 player.closeInventory();
                 pregamePlayers.put(player.getUniqueId(), new PregamePlayer(player));
                 player.getInventory().clear();
+                if (scenarios != null) scenarios.giveStartKit(player);
                 // The Ender chest is persistent across deaths and matches; leaving it intact
                 // would allow equipment from an earlier UHC to enter a fresh ranked match.
                 player.getEnderChest().clear();
@@ -202,7 +228,8 @@ public final class UhcGameManager implements Listener {
                 player.setFoodLevel(20); player.setSaturation(20); player.setLevel(0); player.setExp(0);
             }
             int separation = settings.bool("mecanicas.scatter-seguro") ? settings.integer("mundo.min-distancia-scatter") : 16;
-            pendingScatter = scatter.scatter(players, world, settings.integer("mundo.radio"), separation);
+            pendingScatter = scatter.scatter(players, world, settings.integer("mundo.radio"),
+                settings.scatterBorderInset(), separation);
             pendingScatter.whenComplete((ignored, error) -> {
                 if (!plugin.isEnabled() || clock.state() != MatchClock.State.PREGAME) return;
                 Bukkit.getScheduler().runTask(plugin, () -> {
@@ -213,12 +240,19 @@ public final class UhcGameManager implements Listener {
                         for (Player player : Bukkit.getOnlinePlayers()) locales.send(player, "match.scatter-failed");
                         return;
                     }
+                    if (!clock.startCountdown(now())) {
+                        abortPregame();
+                        return;
+                    }
+                    lastCountdownSecond = -1;
                     scatterReady = true;
+                    for (UUID id : alive) {
+                        Player participant = Bukkit.getPlayer(id);
+                        if (participant != null) locales.send(participant, "match.pregame",
+                            "seconds", String.valueOf(settings.integer("pre-game-seconds")));
+                    }
                 });
             });
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                locales.send(player, "match.pregame", "seconds", String.valueOf(settings.integer("pre-game-seconds")));
-            }
             return true;
         } catch (RuntimeException ex) {
             abortPregame(true);
@@ -266,35 +300,57 @@ public final class UhcGameManager implements Listener {
                 return;
             }
             clock.start(now());
+            queued.removeAll(alive);
             pendingScatter = null;
             pregamePlayers.clear();
             startedWall = System.currentTimeMillis();
+            // Gameplay has started now; player-facing feedback must not wait on a DB transaction.
+            for (Player player : Bukkit.getOnlinePlayers()) locales.send(player, "match.started",
+                "count", String.valueOf(alive.size()));
             UUID startedId = matchId;
             int participants = alive.size();
+            discord.announce("UHC started: " + participants + " players. World: " + worlds.ensureWorld().getName());
             statsWrites.add(stats.participation(Bukkit.getOnlinePlayers().stream()
                 .filter(p -> alive.contains(p.getUniqueId())).map(p -> (Player) p).toList())
                 .whenComplete((ignored, error) -> {
                     if (error != null) {
                         plugin.getLogger().log(Level.SEVERE, "Match " + startedId + " participation NOT CONFIRMED", error);
-                    } else if (plugin.isEnabled()) Bukkit.getScheduler().runTask(plugin, () -> {
-                        if (!startedId.equals(matchId)) return;
-                        discord.announce("UHC started: " + participants + " players. World: " + worlds.ensureWorld().getName());
-                        for (Player player : Bukkit.getOnlinePlayers()) locales.send(player, "match.started",
-                            "count", String.valueOf(participants));
-                    });
+                    }
                 }));
+        }
+        if (clock.state() == MatchClock.State.PREGAME && scatterReady && !clock.ready(now())) {
+            int remaining = clock.remaining(now());
+            if (remaining > 0 && remaining <= 10 && remaining != lastCountdownSecond) {
+                lastCountdownSecond = remaining;
+                for (UUID id : alive) {
+                    Player participant = Bukkit.getPlayer(id);
+                    if (participant != null) participant.showTitle(Title.title(
+                        Component.text(remaining, NamedTextColor.GOLD),
+                        locales.text(participant, "match.countdown-title"),
+                        Title.Times.times(Duration.ZERO, Duration.ofSeconds(1), Duration.ofMillis(100))));
+                }
+            }
         }
         if (!running()) return;
         long seconds = elapsed();
         if (seconds == lastSecond) return;
         lastSecond = seconds;
+        if (seconds < settings.initialSaturationSeconds()) {
+            for (UUID id : alive) {
+                Player participant = Bukkit.getPlayer(id);
+                if (participant != null && participant.getWorld() == worlds.world()) {
+                    participant.setFoodLevel(20);
+                    participant.setSaturation(20.0f);
+                }
+            }
+        }
         for (int i = borderPhase + 1; i < border.phases().size(); i++) {
             BorderPhase phase = border.phases().get(i);
             if (seconds < phase.startSeconds()) break;
             borderPhase = i;
             World world = worlds.ensureWorld();
             if (world.getWorldBorder().getSize() / 2.0 > phase.targetRadius()) {
-                world.getWorldBorder().changeSize(phase.targetRadius() * 2.0, phase.durationSeconds() * 20L);
+                shrinkBorder(world, phase.targetRadius(), phase.durationSeconds());
                 for (Player player : Bukkit.getOnlinePlayers()) locales.send(player, "match.border-phase",
                     "radius", String.valueOf(phase.targetRadius()), "seconds", String.valueOf(phase.durationSeconds()));
             }
@@ -306,7 +362,36 @@ public final class UhcGameManager implements Listener {
         if (!running() || radius < 5 || seconds < 1 || radius >= worlds.ensureWorld().getWorldBorder().getSize() / 2) {
             throw new IllegalArgumentException("Border must shrink during a running match");
         }
-        worlds.ensureWorld().getWorldBorder().changeSize(radius * 2.0, seconds * 20L);
+        shrinkBorder(worlds.ensureWorld(), radius, seconds);
+    }
+
+    private void shrinkBorder(World world, int radius, int durationSeconds) {
+        long transition = ++borderTransition;
+        // Paper's changeSize(double, long) overload takes ticks. Convert the
+        // seconds from settings exactly once, and clamp only after the animation.
+        long durationTicks = Math.multiplyExact((long) durationSeconds, 20L);
+        world.getWorldBorder().changeSize(radius * 2.0, durationTicks);
+        long delayTicks = Math.addExact(durationTicks, 1L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!running() || transition != borderTransition || !world.equals(worlds.world())) return;
+            var border = world.getWorldBorder();
+            var center = border.getCenter();
+            double targetRadius = radius;
+            for (Player player : world.getPlayers()) {
+                Location current = player.getLocation();
+                BorderClamp.Point point = BorderClamp.nearestInside(current.getX(), current.getZ(),
+                    center.getX(), center.getZ(), targetRadius);
+                if (Double.compare(point.x(), current.getX()) == 0
+                    && Double.compare(point.z(), current.getZ()) == 0) continue;
+                Location destination = current.clone();
+                destination.setX(point.x());
+                destination.setZ(point.z());
+                if (!player.teleport(destination)) {
+                    plugin.getLogger().warning("Could not move " + player.getName()
+                        + " inside the completed world-border shrink");
+                }
+            }
+        }, delayTicks);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -322,9 +407,11 @@ public final class UhcGameManager implements Listener {
         UUID killer = victim.getKiller() != null ? victim.getKiller().getUniqueId() : combat.killerFor(victim.getUniqueId());
         if (killer != null && !alive.contains(killer)) killer = null;
         List<ItemStack> loot = event.getDrops().stream().map(ItemStack::clone).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+        if (scenarios != null) loot.addAll(scenarios.extraDeathLoot(victim));
         event.getDrops().clear();
         victim.getEnderChest().clear();
         if (settings.bool("mecanicas.golden-heads")
+            && (scenarios == null || !scenarios.enabled("barebones"))
             && ThreadLocalRandom.current().nextDouble() < settings.decimal("mecanicas.golden-heads-probabilidad")) {
             loot.add(heads.create(victim));
         }
@@ -364,6 +451,7 @@ public final class UhcGameManager implements Listener {
 
     private void eliminate(UUID id, String name, UUID killer, Set<UUID> assists) {
         if (!alive.remove(id)) return;
+        if (scenarios != null) scenarios.onKill(killer);
         eliminated.add(id); eliminationOrder.add(id);
         int bounty = hunter.bounty(id, killer);
         UUID eliminatedMatchId = matchId;
@@ -447,6 +535,7 @@ public final class UhcGameManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST) public void quit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+        queued.remove(player.getUniqueId());
         if (clock.state() == MatchClock.State.PREGAME) {
             alive.remove(player.getUniqueId());
             PregamePlayer original = pregamePlayers.get(player.getUniqueId());

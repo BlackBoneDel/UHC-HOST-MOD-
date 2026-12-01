@@ -230,9 +230,19 @@ public final class AdminPanel implements Listener {
 
     private void worldClick(Player player, int slot, ClickType click) {
         if (slot == 10) {
-            int proposed = Math.clamp(settings.integer("mundo.radio") + (click.isRightClick() ? 100 : -100), 128, 20000);
-            new BorderSchedule(proposed, settings.borderSchedule().phases());
-            settings.set("mundo.radio", proposed);
+            if (!generation.ready()) throw new IllegalStateException("Wait for generation state to restore before changing the radius");
+            PregenerationManager.Progress progress = generation.progress();
+            if (progress != null && (progress.state() == PregenerationManager.State.RUNNING
+                || progress.state() == PregenerationManager.State.PAUSED)) {
+                throw new IllegalStateException("Cancel or complete pregeneration before changing the radius");
+            }
+            int minimum = Math.max(128, settings.scatterBorderInset()
+                + (settings.integer("mundo.min-distancia-scatter") + 1) / 2);
+            minimum = Math.max(minimum, settings.borderSchedule().phases().stream()
+                .mapToInt(BorderPhase::targetRadius).max().orElse(0) + 1);
+            int proposed = Math.clamp(settings.integer("mundo.radio") + (click.isRightClick() ? 100 : -100), minimum, 20000);
+            settings.setWorldRadius(proposed);
+            if (worlds.world() != null && game.editable()) worlds.resetBorder();
         } else if (slot == 12) {
             settings.set("mundo.semilla", click.isShiftClick() ? 0 : ThreadLocalRandom.current().nextLong());
         } else if (slot == 14) generation.start(settings.integer("mundo.radio"));

@@ -50,7 +50,7 @@ def main(path: Path) -> None:
     with zipfile.ZipFile(path) as jar:
         require(jar.testzip() is None, "corrupted shaded JAR")
         names = set(jar.namelist())
-        for item in ("paper-plugin.yml", "com/blackbone/uhccore/UhcCorePlugin.class",
+        for item in ("paper-plugin.yml", "plugin.yml", "com/blackbone/uhccore/UhcCorePlugin.class",
                      "com/blackbone/uhccore/libs/sqlite/SQLiteDriver.class",
                      "org/sqlite/JDBC.class",
                      "com/blackbone/uhccore/libs/adventure/nbt/BinaryTag.class",
@@ -61,9 +61,21 @@ def main(path: Path) -> None:
                      "META-INF/licenses/Kyori-Examination-LICENSE.txt",
                      "packs/uhccore-pack.zip", "packs/uhccore-legacy-pack.zip"):
             require(item in names, f"missing bundled resource: {item}")
-        metadata = jar.read("paper-plugin.yml").decode("utf-8")
-        require("api-version: '26.3'" in metadata and "${version}" not in metadata,
-                "Paper metadata was not expanded for 26.3")
+        for descriptor in ("paper-plugin.yml", "plugin.yml"):
+            metadata = jar.read(descriptor).decode("utf-8")
+            require("name: UhcCore" in metadata and "prefix: UHC Core" in metadata and
+                    "main: com.blackbone.uhccore.UhcCorePlugin" in metadata,
+                    f"{descriptor} must identify UHC Core, not a shaded dependency")
+            require("author: Denvdrite" in metadata and "api-version: '26.3'" in metadata,
+                    f"{descriptor} has incorrect author or Paper API version")
+            require("${version}" not in metadata,
+                    f"{descriptor} version placeholder was not expanded")
+            require("io.github.retrooper.packetevents.PacketEventsPlugin" not in metadata,
+                    f"{descriptor} exposes PacketEvents metadata instead of UHC Core")
+        plugin_metadata = jar.read("plugin.yml").decode("utf-8")
+        for optional_plugin in ("ViaVersion", "ViaBackwards", "LuckPerms"):
+            require(optional_plugin in plugin_metadata,
+                    f"plugin.yml is missing optional integration metadata: {optional_plugin}")
         for package in ("com/blackbone/uhccore/libs/packetevents/",
                         "com/blackbone/uhccore/libs/fastboard/",
                         "com/blackbone/uhccore/libs/hikari/",

@@ -3,6 +3,7 @@
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
@@ -87,6 +88,16 @@ def send_command(process: subprocess.Popen, command: str) -> None:
     process.stdin.flush()
 
 
+def wait_for_file_contains(path: Path, text: str, timeout: int = 30) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if path.is_file() and text in path.read_text(errors="replace"):
+            return
+        time.sleep(0.25)
+    contents = path.read_text(errors="replace") if path.is_file() else "<file not created>"
+    raise RuntimeError(f"{path} did not contain {text!r} within {timeout}s; contents: {contents[-2000:]}")
+
+
 def check_checkpoint(server: Path) -> None:
     # Paper's on-disk multiworld layout can change; the successful start/pause/
     # cancel commands and this persisted checkpoint prove Bukkit created the
@@ -97,11 +108,28 @@ def check_checkpoint(server: Path) -> None:
     with sqlite3.connect(database_path) as db:
         checkpoint = db.execute("SELECT world_name, state, radius, next_index, generated "
                                 "FROM generation WHERE id=1").fetchone()
-    if checkpoint is None or checkpoint[0] != "uhc_world" or checkpoint[1] != "CANCELLED" or checkpoint[2] != 75:
+    if checkpoint is None or checkpoint[0] != "uhc_world" or checkpoint[1] != "CANCELLED" or checkpoint[2] != 77:
         raise RuntimeError(f"World pregeneration checkpoint was not persisted: {checkpoint}")
-    if checkpoint[3] < 0 or checkpoint[4] < 0 or checkpoint[4] > checkpoint[3]:
-        raise RuntimeError(f"Invalid persisted generation progress: {checkpoint}")
+    if checkpoint[3] <= 0 or checkpoint[4] <= 0 or checkpoint[4] > checkpoint[3]:
+        raise RuntimeError(f"Generation did not produce and checkpoint any chunks: {checkpoint}")
     print(f"World generated and SQLite checkpoint persisted: {checkpoint}", flush=True)
+
+
+def wait_for_generation_progress(server: Path, timeout: int = 60) -> tuple[int, int]:
+    database_path = server / "plugins/UhcCore/data/uhc.db"
+    deadline = time.monotonic() + timeout
+    last = None
+    while time.monotonic() < deadline:
+        try:
+            with sqlite3.connect(database_path, timeout=2) as db:
+                last = db.execute("SELECT next_index, generated FROM generation WHERE id=1").fetchone()
+            if last is not None and last[1] > 0:
+                print(f"Pregeneration made durable chunk progress: {last}", flush=True)
+                return last
+        except sqlite3.OperationalError:
+            pass  # SQLite may briefly be committing a checkpoint.
+        time.sleep(0.5)
+    raise RuntimeError(f"Pregeneration did not persist any generated chunks within {timeout}s: {last}")
 
 
 def main(artifact: Path) -> None:
@@ -111,7 +139,7 @@ def main(artifact: Path) -> None:
     shutil.copy2(artifact, server / "plugins" / artifact.name)
     (server / "eula.txt").write_text("eula=true\n")
     (server / "server.properties").write_text(
-        "online-mode=false\nserver-ip=\nserver-port=25565\n"
+        "online-mode=false\nwhite-list=false\nserver-ip=\nserver-port=25565\n"
         "level-name=smoke_world\nlevel-type=minecraft:flat\n"
         "allow-nether=false\nview-distance=2\nsimulation-distance=2\n"
         "max-players=2\nspawn-protection=0\nenable-rcon=false\n"
@@ -126,16 +154,30 @@ def main(artifact: Path) -> None:
             output = wait_for_log(process, log_path, "Done (", 240)
             if "Cannot initialize UhcCore" in output or "Error occurred while enabling UhcCore" in output:
                 raise RuntimeError("UhcCore failed to initialize on Paper")
-            if "[UhcCore] Enabling UhcCore" not in output:
+            if "[UHC Core] Enabling UhcCore" not in output:
                 raise RuntimeError("Paper started, but UhcCore was not enabled")
             if "Using internal ranks.yml permissions" not in output:
                 raise RuntimeError("UhcCore did not initialize its permissions/database")
             check_pack(artifact)
+            if os.environ.get("UHCCORE_CLIENT_PROBE") == "1":
+                # Give the offline-mode probe an actual admin permission so this
+                # validates /uhc config rather than only checking command parsing.
+                send_command(process, "op UhcProbe")
+                wait_for_log(process, log_path, "Made UhcProbe a server operator", 30)
+                subprocess.run(
+                    [sys.executable, "scripts/probe_paper_client.py", "127.0.0.1", "25565"],
+                    check=True, timeout=120,
+                )
+                wait_for_log(process, log_path, "Admin configuration opened for UhcProbe", 10)
+                settings_path = server / "plugins/UhcCore/settings.yml"
+                wait_for_file_contains(settings_path, "    cutclean: true")
+                print("CLIENT_CONFIG_PERSISTENCE_OK settings.yml cutclean=true", flush=True)
             send_command(process, "uhc info")
             wait_for_log(process, log_path, "Este comando requiere un jugador", 30)
             wait_for_log(process, log_path, "Generation checkpoint ready: no previous job", 30)
             send_command(process, "uhc pregenerate start")
             wait_for_log(process, log_path, "Generación: start.", 90)
+            wait_for_generation_progress(server)
             send_command(process, "uhc pregenerate pause")
             wait_for_log(process, log_path, "Generación: pause.", 30)
             send_command(process, "uhc pregenerate cancel")
@@ -163,5 +205,5 @@ def main(artifact: Path) -> None:
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: smoke_paper.py path/to/uhccore-1.0.0.jar")
+        raise SystemExit("Usage: smoke_paper.py path/to/uhccore-1.2.0.jar")
     main(Path(sys.argv[1]).resolve())
