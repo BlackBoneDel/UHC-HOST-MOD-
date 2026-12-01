@@ -14,6 +14,7 @@ import java.util.WeakHashMap;
 import java.util.logging.Level;
 import com.destroystokyo.paper.event.server.ServerTickStartEvent;
 import org.bukkit.FluidCollisionMode;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.EnderPearl;
@@ -75,7 +76,8 @@ public final class ProjectileGhostingFix implements Listener {
             for (Entity candidate : projectile.getWorld().getNearbyEntities(broadphase,
                     entity -> entity instanceof Player player && !player.isDead())) {
                 Player target = (Player) candidate;
-                if (target.isSpectator() || (shooter != null && shooter.getUniqueId().equals(target.getUniqueId()))) continue;
+                if (target.getGameMode() == GameMode.SPECTATOR
+                        || (shooter != null && shooter.getUniqueId().equals(target.getUniqueId()))) continue;
 
                 Vector targetVelocity = target.getVelocity();
                 Box oldTarget = Box.of(target.getBoundingBox());
@@ -122,6 +124,7 @@ public final class ProjectileGhostingFix implements Listener {
                 || (from.getX() == to.getX() && from.getY() == to.getY() && from.getZ() == to.getZ())) return;
 
         Player player = event.getPlayer();
+        if (player.getGameMode() == GameMode.SPECTATOR) return;
         Box currentPlayer = Box.of(player.getBoundingBox());
         Vector offset = from.toVector().subtract(to.toVector());
         Box previousPlayer = currentPlayer.move(offset.getX(), offset.getY(), offset.getZ());
