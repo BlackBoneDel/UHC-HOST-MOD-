@@ -265,14 +265,18 @@ public final class DialogMenus {
     }
 
     private ActionButton button(Player player, String action, String label, String tooltip) {
-        return ActionButton.builder(Component.text(label))
-            .tooltip(Component.text(tooltip))
-            .width(220)
-            // Route buttons through the normal command dispatcher. This keeps the
-            // action on the server's authenticated command path, rather than relying
-            // on one-shot custom-click callbacks in the Dialog API.
-            .action(DialogAction.commandTemplate("/uhc dialog " + action))
-            .build();
+        try {
+            return ActionButton.builder(Component.text(label))
+                .tooltip(Component.text(tooltip))
+                .width(220)
+                // Route buttons through the normal command dispatcher. This keeps the
+                // action on the server's authenticated command path, rather than relying
+                // on one-shot custom-click callbacks in the Dialog API.
+                .action(DialogAction.commandTemplate("/uhc dialog " + action))
+                .build();
+        } catch (RuntimeException exception) {
+            throw new DialogUnavailableException(exception);
+        }
     }
 
     private void show(Player player, String title, List<String> body, List<ActionButton> buttons) {
@@ -295,6 +299,10 @@ public final class DialogMenus {
         }
     }
 
+    private static final class DialogUnavailableException extends RuntimeException {
+        private DialogUnavailableException(Throwable cause) { super(cause); }
+    }
+
     /** Entry point for Dialog API command-template buttons and /uhc dialog. */
     public void dispatch(Player player, String action) {
         if (!player.hasPermission("uhccore.admin")) {
@@ -311,16 +319,18 @@ public final class DialogMenus {
                 || action.startsWith("generation:"))) {
                 locales.send(player, "dialog.action-confirmed");
             }
+        } catch (DialogUnavailableException exception) {
+            plugin.getLogger().log(java.util.logging.Level.FINE,
+                "Dialog API unavailable while building a view for " + player.getName(), exception.getCause());
+            locales.send(player, "dialog.unavailable");
         } catch (IllegalArgumentException | IllegalStateException exception) {
             locales.send(player, "command.invalid", "reason",
                 exception.getMessage() == null ? "-" : exception.getMessage());
-            showMain(player);
         } catch (RuntimeException exception) {
             plugin.getLogger().log(java.util.logging.Level.SEVERE,
                 "Dialog action failed for " + player.getName() + ": " + action, exception);
             locales.send(player, "command.invalid", "reason",
                 exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage());
-            showMain(player);
         }
     }
 
